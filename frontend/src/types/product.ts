@@ -35,7 +35,6 @@ export interface ProductReview {
 
   risk?: {
     risk_flag: boolean;
-    risk_level: string;
     risk_keyword: string | null;
   };
 }
@@ -51,7 +50,6 @@ export interface ProductAnalysisResponse {
   new_reviews: number;
   skipped_reviews: number;
 
-  category: string;
 
   analysis: {
     total_reviews: number;
@@ -69,7 +67,9 @@ export interface ProductAnalysisResponse {
     risk_summary: Record<string, number>;
   };
 
-  analysis_history_id: number;
+  crawl_status?: 'FULL' | 'PARTIAL';
+  crawl_error?: string | null;
+  retry_after_seconds?: number;
 
   reviews: unknown[];
 }

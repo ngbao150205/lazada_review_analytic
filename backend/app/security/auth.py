@@ -73,6 +73,21 @@ def get_session_user(request: Request, db=Depends(get_db)):
     return user
 
 
+def is_admin_email(address):
+    emails = {email.strip().casefold() for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()}
+    return address.casefold() in emails
+
+
+def is_admin(user):
+    return is_admin_email(user.email)
+
+
+def get_admin_user(user=Depends(get_session_user)):
+    if not is_admin(user):
+        raise HTTPException(403, "Chỉ quản trị viên được truy cập chức năng này.")
+    return user
+
+
 def set_session_cookie(response, raw):
     secure = os.getenv("AUTH_COOKIE_SECURE", "false").lower() == "true"
     response.set_cookie(COOKIE_NAME, raw, max_age=SESSION_SECONDS, httponly=True,

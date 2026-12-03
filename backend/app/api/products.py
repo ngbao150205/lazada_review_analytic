@@ -1,280 +1,85 @@
-import logging
+"""Product endpoints; services own analysis, persistence and transactions."""
 
-from fastapi import (
-    APIRouter,
-    Depends,
-    HTTPException,
-)
-
+from fastapi import APIRouter, Depends, Query
+from requests import RequestException
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
+from app.api.dependencies import get_current_user, get_db, require_owned_product
+from app.errors import ApplicationError, NotFound, OperationFailed, UpstreamUnavailable
+from app.schemas.collection import CollectionConfigResponse
 from app.schemas.product import (
     AnalyzeProductRequest,
+    AnalyzeProductResponse,
+    ProductAnalysisResponse,
+    ProductListResponse,
 )
-
-from database.connection import (
-    get_db,
-)
-
-from database.models import (
-    Product,
-    User,
-    Review,
-)
-
-from typing import Optional
-
-from app.services.product_service import (
-    analyze_product,
-)
-from app.services.crawler_client import CrawlerServiceError
-from app.security.auth import get_current_user
-
-from app.services.product_analysis_service import (
-    get_product_analysis,
-    get_product_histories,
-)
-
-from app.services.review_service import (
-    get_product_reviews,
-)
+from app.schemas.review import ProductReviewsResponse
+from app.services.analysis import product_pipeline
+from app.services.analysis.dashboard_service import get_product_analysis
+from app.services.collection.crawler_client import CrawlerServiceError
+from app.services.products import product_service as product_records
+from app.services.products.review_service import get_product_reviews
+from database.models import User
 
 
 router = APIRouter(
-    prefix="/products",
-    tags=["Products"],
-    dependencies=[Depends(get_current_user)],
+    prefix="/products", tags=["Products"], dependencies=[Depends(get_current_user)],
 )
 
-logger = logging.getLogger(__name__)
 
-def require_owned_product(db, product_id, owner_id):
-    if not db.query(Product.id).filter(Product.id == product_id, Product.owner_id == owner_id).first():
-        raise HTTPException(404, "Product not found")
-
-
-@router.get("/collection-config")
+@router.get("/collection-config", response_model=CollectionConfigResponse, response_model_exclude_unset=True)
 def collection_config():
     return {"provider": "crawler"}
 
 
-# ============================================================
-# GET PRODUCTS HISTORY
-# ============================================================
-# Dùng cho trang Lịch sử phân tích.
-# API này lấy danh sách sản phẩm đã lưu trong database.
-# Endpoint:
-#   GET /products
-#   GET /products/
-# ============================================================
-
-@router.get("")
-@router.get("/")
-def get_products_api(
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    try:
-        review_count_subquery = (
-            db.query(
-                Review.product_id.label("product_id"),
-                func.count(Review.id).label("review_count"),
-            )
-            .group_by(Review.product_id)
-            .subquery()
-        )
-
-        products = (
-            db.query(
-                Product.id,
-                Product.platform,
-                Product.platform_product_id,
-                Product.name,
-                Product.url,
-                Product.seller_name,
-                Product.rating,
-                Product.total_reviews,
-                Product.product_type,
-                Product.category,
-                Product.is_active,
-                Product.created_at,
-                Product.updated_at,
-                Product.last_crawled_at,
-                review_count_subquery.c.review_count,
-            )
-            .outerjoin(
-                review_count_subquery,
-                review_count_subquery.c.product_id == Product.id,
-            )
-            .filter(Product.owner_id == user.id)
-            .order_by(Product.created_at.desc())
-            .all()
-        )
-
-        return {
-            "products": [
-                {
-                    "id": product.id,
-                    "platform": product.platform,
-                    "platform_product_id": product.platform_product_id,
-                    "name": product.name,
-                    "url": product.url,
-                    "seller_name": product.seller_name,
-                    "rating": product.rating,
-                    "total_reviews": product.review_count
-                    if product.review_count is not None
-                    else product.total_reviews,
-                    "stored_total_reviews": product.total_reviews,
-                    "product_type": product.product_type,
-                    "category": product.category,
-                    "is_active": product.is_active,
-                    "created_at": product.created_at,
-                    "updated_at": product.updated_at,
-                    "last_crawled_at": product.last_crawled_at,
-                }
-                for product in products
-            ]
-        }
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e),
-        )
+@router.get("", response_model=ProductListResponse, response_model_exclude_unset=True)
+@router.get("/", response_model=ProductListResponse, response_model_exclude_unset=True)
+def list_products(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return product_records.list_owned_products(db, owner_id=user.id)
 
 
-# ============================================================
-# ANALYZE PRODUCT
-# ============================================================
-# Endpoint:
-#   POST /products/analyze
-# Body:
-#   {
-#       "url": "https://www.lazada.vn/products/...-i123-s456.html"
-#   }
-# ============================================================
-
-@router.post("/analyze")
-def analyze_product_endpoint(
+@router.post("/analyze", response_model=AnalyzeProductResponse, response_model_exclude_unset=True)
+def analyze_product(
     request: AnalyzeProductRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     try:
-        result = analyze_product(
-            db=db,
-            url=request.url,
-            owner_id=user.id,
-        )
-
-        return result
-
-    except CrawlerServiceError as e:
-        headers = {"Retry-After": e.retry_after} if e.retry_after else None
-        raise HTTPException(status_code=e.status_code, detail=str(e), headers=headers) from e
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=400,
-            detail=str(e),
-        )
-
-    except Exception as e:
-        logger.exception("Product analysis failed")
-        raise HTTPException(
-            status_code=500,
-            detail=str(e),
-        )
+        return product_pipeline.analyze_product(db=db, url=request.url, owner_id=user.id)
+    except (ApplicationError, CrawlerServiceError):
+        raise
+    except (RequestException, ValueError) as error:
+        raise UpstreamUnavailable("Không thể phân tích dữ liệu từ dịch vụ thu thập hoặc AI. Vui lòng thử lại.") from error
+    except Exception as error:
+        raise OperationFailed("Không thể hoàn tất phân tích sản phẩm. Vui lòng thử lại.") from error
 
 
-# ============================================================
-# GET PRODUCT ANALYSIS
-# ============================================================
-# Endpoint:
-#   GET /products/{product_id}/analysis
-# ============================================================
-
-@router.get("/{product_id}/analysis")
-def get_product_analysis_api(
+@router.get(
+    "/{product_id}/analysis", response_model=ProductAnalysisResponse, response_model_exclude_unset=True,
+    dependencies=[Depends(require_owned_product)],
+)
+def get_analysis(
     product_id: int,
-    history_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
 ):
-    require_owned_product(db, product_id, user.id)
-    result = get_product_analysis(
-        db=db,
-        product_id=product_id,
-        history_id=history_id,
-    )
-
+    result = get_product_analysis(db=db, product_id=product_id)
     if result is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Product not found",
-        )
-
+        raise NotFound("Product not found")
     return result
 
 
-# ============================================================
-# GET PRODUCT HISTORIES
-# ============================================================
-# Endpoint:
-#   GET /products/{product_id}/histories
-# ============================================================
-
-@router.get("/{product_id}/histories")
-def get_product_histories_api(
+@router.get(
+    "/{product_id}/reviews", response_model=ProductReviewsResponse, response_model_exclude_unset=True,
+    dependencies=[Depends(require_owned_product)],
+)
+def list_product_reviews(
     product_id: int,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    rating: int | None = Query(None, ge=1, le=5),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
 ):
-    require_owned_product(db, product_id, user.id)
-    result = get_product_histories(
-        db=db,
-        product_id=product_id,
-    )
-
+    result = get_product_reviews(db=db, product_id=product_id, page=page, page_size=page_size, rating=rating)
     if result is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Product not found",
-        )
-
-    return {"histories": result}
-
-
-# ============================================================
-# GET PRODUCT REVIEWS
-# ============================================================
-# Endpoint:
-#   GET /products/{product_id}/reviews?page=1&page_size=10
-# ============================================================
-
-@router.get("/{product_id}/reviews")
-def get_product_reviews_api(
-    product_id: int,
-    page: int = 1,
-    page_size: int = 10,
-    rating: Optional[int] = None,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    require_owned_product(db, product_id, user.id)
-    result = get_product_reviews(
-        db=db,
-        product_id=product_id,
-        page=page,
-        page_size=page_size,
-        rating=rating,
-    )
-
-    if result is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Product not found",
-        )
-
+        raise NotFound("Product not found")
     return result

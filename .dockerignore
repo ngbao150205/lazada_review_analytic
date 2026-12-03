@@ -27,3 +27,12 @@ crawler-service/data/
 **/*.xlsx
 **/*.xls
 !backend/tests/fixtures/reviews.xls
+
+# Only the selected FastText seed is needed for inference.
+ai-service/models/*
+!ai-service/models/DaNhanh_FastText/
+ai-service/models/DaNhanh_FastText/*
+!ai-service/models/DaNhanh_FastText/meta.json
+!ai-service/models/DaNhanh_FastText/artifacts.pkl
+!ai-service/models/DaNhanh_FastText/seed42/
+!ai-service/models/DaNhanh_FastText/seed42/fold[1-5].keras

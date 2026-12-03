@@ -1,107 +1,78 @@
-from typing import Optional
+"""Inference API: backend review -> model preprocessing -> model prediction."""
+import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-from custom_vocab_predictor import get_predictor, MODEL_NAME
+from model_loader import ModelRuntime
 
-predictor = get_predictor()
-# =========================================================
-# APP
-# =========================================================
+logger = logging.getLogger(__name__)
 
-app = FastAPI(
-    title="Underthesea Custom Vocab V3 Sentiment AI",
-    description="Customer review sentiment analysis service",
-    version="1.0.0"
-)
-
-
-# =========================================================
-# CORS
-# =========================================================
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173"
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-# =========================================================
-# REQUEST MODEL
-# =========================================================
 
 class ReviewRequest(BaseModel):
-    text: str = Field(
-        ...,
-        min_length=1,
-        max_length=5000,
-        description="Customer review text"
-    )
-
-    rating: Optional[float] = Field(
-        default=None,
-        ge=1,
-        le=5,
-        description="Customer rating from 1 to 5"
-    )
+    text: str = Field(min_length=1, max_length=5000, description="Customer review text")
+    rating: float | None = Field(default=None, ge=1, le=5, description="Metadata only; never changes the model label")
 
 
-# =========================================================
-# HOME
-# =========================================================
-
-@app.get("/")
-def home():
-    return {
-        "service": "Sentiment AI Service",
-        "status": "running",
-        "version": "1.0.0",
-        "model_name": MODEL_NAME,
-        "checkpoints": predictor.checkpoints,
-    }
+class BatchReviewRequest(ReviewRequest):
+    review_id: str = Field(min_length=1, max_length=255)
 
 
-# =========================================================
-# HEALTH CHECK
-# =========================================================
+class BatchRequest(BaseModel):
+    reviews: list[BatchReviewRequest] = Field(min_length=1, max_length=32)
 
-@app.get("/health")
-def health():
-    return {
-        "status": "healthy",
-        "model_name": MODEL_NAME,
-        "checkpoints": predictor.checkpoints,
-    }
+    @model_validator(mode="after")
+    def unique_ids(self):
+        if len({review.review_id for review in self.reviews}) != len(self.reviews):
+            raise ValueError("review_id must be unique within a batch")
+        return self
 
 
-# =========================================================
-# PREDICT
-# =========================================================
+def create_app(runtime=None):
+    serving = runtime if runtime is not None else ModelRuntime()
 
-@app.post("/predict")
-def predict(
-    review: ReviewRequest
-):
-    try:
-        result = predictor.predict(
-            text=review.text,
-            rating=review.rating
-        )
+    @asynccontextmanager
+    async def lifespan(app):
+        # Fail startup when initial artifacts are invalid, rather than serving
+        # requests without a model. Subsequent requests reuse the loaded model.
+        serving.current()
+        yield
 
-        return result
+    app = FastAPI(title="Sentiment AI Service", description="Model inference for backend reviews",
+                  version="1.0.0", lifespan=lifespan)
 
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+    @app.get("/")
+    def home():
+        return {"service": "Sentiment AI Service", "version": "1.0.0", **serving.health()}
 
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+    @app.get("/health")
+    def health():
+        return serving.health()
+
+    @app.post("/predict")
+    def predict(review: ReviewRequest):
+        try:
+            return serving.predict(text=review.text, rating=review.rating)
+        except ValueError as error:
+            if str(error) == "Review text is empty after preprocessing":
+                # Keep the backend's explicit 'unanalyzable review' contract.
+                raise HTTPException(status_code=422, detail=str(error)) from error
+            logger.exception("Invalid model output")
+            raise HTTPException(status_code=500, detail="Model inference failed") from error
+        except Exception as error:
+            logger.exception("Model inference failed")
+            raise HTTPException(status_code=500, detail="Model inference failed") from error
+
+    @app.post("/predict-batch")
+    def predict_batch(batch: BatchRequest):
+        try:
+            return serving.predict_batch([review.model_dump() for review in batch.reviews])
+        except Exception as error:
+            logger.exception("Batch model inference failed")
+            raise HTTPException(status_code=500, detail="Model inference failed") from error
+
+    return app
+
+
+app = create_app()

@@ -1,25 +1,19 @@
+"""SQLAlchemy schema for accounts, products, review analysis and manual reports."""
 from datetime import datetime
 
 from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    Float,
-    Boolean,
-    Text,
-    DateTime,
-    ForeignKey,
-    UniqueConstraint,
-    Index,
+    JSON, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer,
+    String, Text, UniqueConstraint,
 )
-
 from sqlalchemy.orm import relationship
 
 from .base import Base
 
 
 class User(Base):
-    __tablename__ = "users"
+    """Application account; sessions, reset links and API keys are stored separately."""
+    __tablename__ = 'users'
+
     id = Column(Integer, primary_key=True)
     email = Column(String(320), nullable=False, unique=True, index=True)
     full_name = Column(String(100), nullable=False)
@@ -28,19 +22,73 @@ class User(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
-class AuthSession(Base):
-    __tablename__ = "auth_sessions"
+class LabelReport(Base):
+    """A user report with frozen prediction data and manual moderation state."""
+    __tablename__ = 'label_reports'
+
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    review_id = Column(Integer, ForeignKey('reviews.id', ondelete='SET NULL'), nullable=True, index=True)
+    product_id = Column(Integer, ForeignKey('products.id', ondelete='SET NULL'), nullable=True, index=True)
+    reporter_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    prediction_hash = Column(String(64), nullable=False)
+    content = Column(Text, nullable=False)
+    rating = Column(Integer, nullable=True)
+    prediction = Column(JSON, nullable=False)
+    proposed_label = Column(String(10), nullable=True)
+    reason = Column(String(80), nullable=False)
+    note = Column(String(2000), nullable=False, default='')
+    status = Column(String(20), nullable=False, default='pending', index=True)
+    confirmed_label = Column(String(10), nullable=True)
+    reviewer_id = Column(Integer, ForeignKey('users.id'), nullable=True)
+    review_note = Column(String(2000), nullable=False, default='')
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    reviewed_at = Column(DateTime, nullable=True)
+
+    __table_args__ = (UniqueConstraint('reporter_id', 'review_id', 'prediction_hash', name='uq_report_prediction'),)
+
+
+class ApprovedExample(Base):
+    """Deduplicated, approved labels available for CSV export."""
+    __tablename__ = 'approved_examples'
+
+    id = Column(Integer, primary_key=True)
+    text_hash = Column(String(64), nullable=False, unique=True)
+    content = Column(Text, nullable=False)
+    label = Column(String(10), nullable=False)
+    report_id = Column(Integer, ForeignKey('label_reports.id'), nullable=False)
+    approved_by = Column(Integer, ForeignKey('users.id'), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class ProductComparison(Base):
+    """Immutable sentiment/issue comparison stored in a JSON snapshot."""
+    __tablename__ = 'product_comparisons'
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    product_a_id = Column(Integer, ForeignKey('products.id', ondelete='CASCADE'), nullable=False, index=True)
+    product_b_id = Column(Integer, ForeignKey('products.id', ondelete='CASCADE'), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    payload = Column(JSON, nullable=False)
+
+
+class AuthSession(Base):
+    """Revocable login session identified by a hashed opaque token."""
+    __tablename__ = 'auth_sessions'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     token_hash = Column(String(64), nullable=False, unique=True)
     expires_at = Column(DateTime, nullable=False, index=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
 class PasswordResetToken(Base):
-    __tablename__ = "password_reset_tokens"
+    """Expiring, single-use password reset token stored as a hash."""
+    __tablename__ = 'password_reset_tokens'
+
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     token_hash = Column(String(64), nullable=False, unique=True)
     expires_at = Column(DateTime, nullable=False)
     used_at = Column(DateTime, nullable=True)
@@ -48,29 +96,31 @@ class PasswordResetToken(Base):
 
 
 class UserApiToken(Base):
-    __tablename__ = "user_api_tokens"
+    """Personal API credential stored as a hash and revocable by its owner."""
+    __tablename__ = 'user_api_tokens'
+
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     token_hash = Column(String(64), nullable=False, unique=True)
     expires_at = Column(DateTime, nullable=False)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
 class AuthThrottle(Base):
-    __tablename__ = "auth_throttles"
+    """Persistent counters for authentication rate limits."""
+    __tablename__ = 'auth_throttles'
+
     key = Column(String(64), primary_key=True)
     window_start = Column(DateTime, nullable=False)
     attempts = Column(Integer, nullable=False)
 
 
 class ReviewCollection(Base):
-    """Audit each authenticated import without altering existing review tables."""
-
-    __tablename__ = "review_collections"
+    """Receipt for an authenticated review import."""
+    __tablename__ = 'review_collections'
 
     id = Column(Integer, primary_key=True)
-    product_id = Column(Integer, ForeignKey("products.id"), nullable=False, index=True)
-    analysis_history_id = Column(Integer, ForeignKey("analysis_history.id"), nullable=False)
+    product_id = Column(Integer, ForeignKey('products.id'), nullable=False, index=True)
     source = Column(String(30), nullable=False)
     received_count = Column(Integer, nullable=False)
     accepted_count = Column(Integer, nullable=False)
@@ -80,790 +130,166 @@ class ReviewCollection(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
-# ============================================================
-# PRODUCT
-# ============================================================
-
 class Product(Base):
+    """Saved product owned by an account, identified by platform and source ID."""
+    __tablename__ = 'products'
 
-    __tablename__ = "products"
-    # NULL keeps pre-authentication data intact until assigned by a local admin.
-    owner_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    # Source and completeness metadata shared by imports and URL collection.
+    collection_context = Column(JSON, nullable=True)
+    # NULL supports older products awaiting explicit assignment to an account.
+    owner_id = Column(Integer, ForeignKey('users.id'), nullable=True, index=True)
+    id = Column(Integer, primary_key=True, index=True)
+    platform = Column(String(50), nullable=False, default='lazada', index=True)
+    platform_product_id = Column(String(255), nullable=False)
+    name = Column(String(500), nullable=False)
+    url = Column(String(1000), nullable=False)
+    seller_name = Column(String(255), nullable=True)
+    rating = Column(Float, nullable=True)
+    total_reviews = Column(Integer, nullable=False, default=0)
+    product_type = Column(String(50), nullable=False, default='my_product', index=True)
+    is_active = Column(Boolean, nullable=False, default=True, index=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    last_crawled_at = Column(DateTime, nullable=True)
 
-    # ========================================================
-    # PRIMARY KEY
-    # ========================================================
+    reviews = relationship('Review', back_populates='product', cascade='all, delete-orphan')
 
-    id = Column(
-        Integer,
-        primary_key=True,
-        index=True,
-    )
+    analysis = relationship('ProductAnalysis', back_populates='product', uselist=False, cascade='all, delete-orphan')
+    sentiment_trends = relationship('SentimentTrend', cascade='all, delete-orphan', passive_deletes=True)
 
-    # ========================================================
-    # PLATFORM
-    # ========================================================
-
-    platform = Column(
-        String(50),
-        nullable=False,
-        default="lazada",
-        index=True,
-    )
-
-    # ========================================================
-    # PLATFORM PRODUCT ID
-    # ========================================================
-
-    platform_product_id = Column(
-        String(255),
-        nullable=False,
-    )
-
-    # ========================================================
-    # PRODUCT INFORMATION
-    # ========================================================
-
-    name = Column(
-        String(500),
-        nullable=False,
-    )
-
-    url = Column(
-        String(1000),
-        nullable=False,
-    )
-
-    seller_name = Column(
-        String(255),
-        nullable=True,
-    )
-
-    rating = Column(
-        Float,
-        nullable=True,
-    )
-
-    total_reviews = Column(
-        Integer,
-        nullable=False,
-        default=0,
-    )
-
-    # ========================================================
-    # PRODUCT TYPE
-    # ========================================================
-
-    product_type = Column(
-        String(50),
-        nullable=False,
-        default="my_product",
-        index=True,
-    )
-
-    """
-    Các giá trị:
-
-    my_product
-        Sản phẩm của shop đang quản lý.
-
-    competitor
-        Sản phẩm của đối thủ.
-    """
-
-    # ========================================================
-    # PRODUCT CATEGORY
-    # ========================================================
-
-    category = Column(
-        String(100),
-        nullable=False,
-        default="GENERAL",
-        index=True,
-    )
-
-    """
-    Ví dụ:
-
-    GENERAL
-    COSMETICS
-    FOOD
-    ELECTRONICS
-    FASHION
-    HOME
-    HEALTH
-    ...
-    """
-
-    # ========================================================
-    # STATUS
-    # ========================================================
-
-    is_active = Column(
-        Boolean,
-        nullable=False,
-        default=True,
-        index=True,
-    )
-
-    # ========================================================
-    # TIMESTAMP
-    # ========================================================
-
-    created_at = Column(
-        DateTime,
-        nullable=False,
-        default=datetime.utcnow,
-    )
-
-    updated_at = Column(
-        DateTime,
-        nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
-    )
-
-    last_crawled_at = Column(
-        DateTime,
-        nullable=True,
-    )
-
-    # ========================================================
-    # RELATIONSHIPS
-    # ========================================================
-
-    reviews = relationship(
-        "Review",
-        back_populates="product",
-        cascade="all, delete-orphan",
-    )
-
-    analysis_history = relationship(
-        "AnalysisHistory",
-        back_populates="product",
-        cascade="all, delete-orphan",
-        order_by="AnalysisHistory.analyzed_at.desc()",
-    )
-
-    # ========================================================
-    # CONSTRAINTS / INDEXES
-    # ========================================================
-
+    # Source IDs are unique within an owner; legacy unowned rows remain nullable.
     __table_args__ = (
-
-        # Một sản phẩm chỉ xuất hiện một lần trên mỗi sàn
         UniqueConstraint(
-            "owner_id",
-            "platform",
-            "platform_product_id",
-            name="uq_product_owner_platform_product",
+            'owner_id',
+            'platform',
+            'platform_product_id',
+            name='uq_product_owner_platform_product',
         ),
-
-        # Tìm sản phẩm theo platform + product ID
-        Index(
-            "ix_products_platform_product_id",
-            "platform",
-            "platform_product_id",
-        ),
-
+        Index('ix_products_platform_product_id', 'platform', 'platform_product_id'),
     )
 
-
-# ============================================================
-# REVIEW
-# ============================================================
 
 class Review(Base):
+    """Original customer review and its one-to-one or multi-label analysis results."""
+    __tablename__ = 'reviews'
 
-    __tablename__ = "reviews"
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey('products.id', ondelete='CASCADE'), nullable=False, index=True)
+    platform = Column(String(50), nullable=False, default='lazada', index=True)
+    platform_review_id = Column(String(255), nullable=False)
+    customer_name = Column(String(255), nullable=True)
+    content = Column(Text, nullable=False)
+    rating = Column(Integer, nullable=True)
+    review_date = Column(DateTime, nullable=True)
+    is_analyzed = Column(Boolean, nullable=False, default=False, index=True)
+    # Issue eligibility and rule-check metadata, independent of model sentiment.
+    issue_assessment = Column(JSON, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    # ========================================================
-    # PRIMARY KEY
-    # ========================================================
+    product = relationship('Product', back_populates='reviews')
 
-    id = Column(
-        Integer,
-        primary_key=True,
-        index=True,
-    )
+    analysis = relationship('ReviewAnalysis', back_populates='review', uselist=False, cascade='all, delete-orphan')
 
-    # ========================================================
-    # PRODUCT
-    # ========================================================
+    issue_analysis = relationship('IssueAnalysis', back_populates='review', cascade='all, delete-orphan')
 
-    product_id = Column(
-        Integer,
-        ForeignKey(
-            "products.id",
-            ondelete="CASCADE",
-        ),
-        nullable=False,
-        index=True,
-    )
+    risk_detection = relationship('RiskDetection', back_populates='review', uselist=False, cascade='all, delete-orphan')
 
-    # ========================================================
-    # PLATFORM
-    # ========================================================
-
-    platform = Column(
-        String(50),
-        nullable=False,
-        default="lazada",
-        index=True,
-    )
-
-    # ========================================================
-    # PLATFORM REVIEW ID
-    # ========================================================
-
-    platform_review_id = Column(
-        String(255),
-        nullable=False,
-    )
-
-    # ========================================================
-    # CUSTOMER
-    # ========================================================
-
-    customer_name = Column(
-        String(255),
-        nullable=True,
-    )
-
-    # ========================================================
-    # REVIEW CONTENT
-    # ========================================================
-
-    content = Column(
-        Text,
-        nullable=False,
-    )
-
-    rating = Column(
-        Integer,
-        nullable=True,
-    )
-
-    review_date = Column(
-        DateTime,
-        nullable=True,
-    )
-
-    # ========================================================
-    # ANALYSIS STATUS
-    # ========================================================
-
-    is_analyzed = Column(
-        Boolean,
-        nullable=False,
-        default=False,
-        index=True,
-    )
-
-    """
-    False
-        Review chưa được model xử lý.
-
-    True
-        Review đã hoàn tất pipeline:
-
-        Sentiment Model
-            ↓
-        Issue Rule-based
-            ↓
-        Risk Detection
-    """
-
-    # ========================================================
-    # TIMESTAMP
-    # ========================================================
-
-    created_at = Column(
-        DateTime,
-        nullable=False,
-        default=datetime.utcnow,
-    )
-
-    updated_at = Column(
-        DateTime,
-        nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
-    )
-
-    # ========================================================
-    # RELATIONSHIPS
-    # ========================================================
-
-    product = relationship(
-        "Product",
-        back_populates="reviews",
-    )
-
-    analysis = relationship(
-        "ReviewAnalysis",
-        back_populates="review",
-        uselist=False,
-        cascade="all, delete-orphan",
-    )
-
-    issue_analysis = relationship(
-        "IssueAnalysis",
-        back_populates="review",
-        cascade="all, delete-orphan",
-    )
-
-    risk_detection = relationship(
-        "RiskDetection",
-        back_populates="review",
-        uselist=False,
-        cascade="all, delete-orphan",
-    )
-
-    # ========================================================
-    # CONSTRAINTS / INDEXES
-    # ========================================================
-
+    # A source review ID is unique within its product and platform.
     __table_args__ = (
-
-        # Một review chỉ xuất hiện một lần trên mỗi sàn
         UniqueConstraint(
-            "product_id",
-            "platform",
-            "platform_review_id",
-            name="uq_review_product_platform_review",
+            'product_id',
+            'platform',
+            'platform_review_id',
+            name='uq_review_product_platform_review',
         ),
-
-        # Tối ưu tìm review theo product
-        Index(
-            "ix_reviews_product_date",
-            "product_id",
-            "review_date",
-        ),
-
-        # Tối ưu tìm review theo platform + review ID
-        Index(
-            "ix_reviews_platform_review_id",
-            "platform",
-            "platform_review_id",
-        ),
-
+        Index('ix_reviews_product_date', 'product_id', 'review_date'),
+        Index('ix_reviews_platform_review_id', 'platform', 'platform_review_id'),
     )
 
-
-# ============================================================
-# REVIEW ANALYSIS
-# ============================================================
 
 class ReviewAnalysis(Base):
+    """Model sentiment and confidence, with model version and prediction metadata."""
+    __tablename__ = 'review_analysis'
 
-    __tablename__ = "review_analysis"
+    id = Column(Integer, primary_key=True, index=True)
+    review_id = Column(Integer, ForeignKey('reviews.id', ondelete='CASCADE'), nullable=False, unique=True)
+    sentiment = Column(String(50), nullable=False, index=True)
+    confidence = Column(Float, nullable=True)
+    model_version = Column(String(100), nullable=True)
+    # Current inference uses model_only; saved historical methods are retained.
+    analysis_method = Column(String(100), nullable=True)
+    # Persist model metadata without changing the model label or confidence.
+    decision_details = Column(JSON, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
-    # ========================================================
-    # PRIMARY KEY
-    # ========================================================
+    review = relationship('Review', back_populates='analysis')
 
-    id = Column(
-        Integer,
-        primary_key=True,
-        index=True,
-    )
-
-    # ========================================================
-    # REVIEW
-    # ========================================================
-
-    review_id = Column(
-        Integer,
-        ForeignKey(
-            "reviews.id",
-            ondelete="CASCADE",
-        ),
-        nullable=False,
-        unique=True,
-    )
-
-    # ========================================================
-    # SENTIMENT
-    # ========================================================
-
-    sentiment = Column(
-        String(50),
-        nullable=False,
-        index=True,
-    )
-
-    """
-    Giá trị:
-
-    Positive
-    Negative
-    Neutral
-    """
-
-    # ========================================================
-    # CONFIDENCE
-    # ========================================================
-
-    confidence = Column(
-        Float,
-        nullable=True,
-    )
-
-    # ========================================================
-    # MODEL INFORMATION
-    # ========================================================
-
-    model_version = Column(
-        String(100),
-        nullable=True,
-    )
-
-    analysis_method = Column(
-        String(100),
-        nullable=True,
-    )
-
-    """
-    Ví dụ:
-
-    model_agreement
-    fasttext_higher_confidence
-    keras_higher_confidence
-    ensemble
-    """
-
-    # ========================================================
-    # TIMESTAMP
-    # ========================================================
-
-    created_at = Column(
-        DateTime,
-        nullable=False,
-        default=datetime.utcnow,
-    )
-
-    # ========================================================
-    # RELATIONSHIP
-    # ========================================================
-
-    review = relationship(
-        "Review",
-        back_populates="analysis",
-    )
-
-
-# ============================================================
-# ISSUE ANALYSIS
-# ============================================================
 
 class IssueAnalysis(Base):
+    """One concrete issue per row; a review can belong to multiple issue groups."""
+    __tablename__ = 'issue_analysis'
 
-    __tablename__ = "issue_analysis"
+    id = Column(Integer, primary_key=True, index=True)
+    review_id = Column(Integer, ForeignKey('reviews.id', ondelete='CASCADE'), nullable=False, index=True)
+    # PRODUCT_QUALITY, SHIPPING_LOGISTICS, CUSTOMER_SERVICE_RETURNS, PRICING_PROMOTIONS.
+    issue_type = Column(String(100), nullable=False, index=True)
+    matched_keyword = Column(String(255), nullable=True)
+    # Internal phrase/context trace used to explain classification decisions.
+    evidence = Column(JSON, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
-    # ========================================================
-    # PRIMARY KEY
-    # ========================================================
+    review = relationship('Review', back_populates='issue_analysis')
 
-    id = Column(
-        Integer,
-        primary_key=True,
-        index=True,
-    )
-
-    # ========================================================
-    # REVIEW
-    # ========================================================
-
-    review_id = Column(
-        Integer,
-        ForeignKey(
-            "reviews.id",
-            ondelete="CASCADE",
-        ),
-        nullable=False,
-        index=True,
-    )
-
-    # ========================================================
-    # ISSUE TYPE
-    # ========================================================
-
-    issue_type = Column(
-        String(100),
-        nullable=False,
-        index=True,
-    )
-
-    """
-    Các loại:
-
-    PRODUCT_QUALITY
-    PACKAGING
-    SHIPPING
-    CUSTOMER_SERVICE
-    PRICE
-    OTHER
-    """
-
-    # ========================================================
-    # MATCHED KEYWORD
-    # ========================================================
-
-    matched_keyword = Column(
-        String(255),
-        nullable=True,
-    )
-
-    # ========================================================
-    # TIMESTAMP
-    # ========================================================
-
-    created_at = Column(
-        DateTime,
-        nullable=False,
-        default=datetime.utcnow,
-    )
-
-    # ========================================================
-    # RELATIONSHIP
-    # ========================================================
-
-    review = relationship(
-        "Review",
-        back_populates="issue_analysis",
-    )
-
-
-# ============================================================
-# RISK DETECTION
-# ============================================================
 
 class RiskDetection(Base):
+    """Binary fraud/counterfeit alert with the rule version used to detect it."""
+    __tablename__ = 'risk_detection'
 
-    __tablename__ = "risk_detection"
+    id = Column(Integer, primary_key=True, index=True)
+    review_id = Column(Integer, ForeignKey('reviews.id', ondelete='CASCADE'), nullable=False, unique=True)
+    risk_flag = Column(Boolean, nullable=False, default=False, index=True)
+    rule_version = Column(String(64), nullable=True)
+    risk_keyword = Column(String(255), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
-    # ========================================================
-    # PRIMARY KEY
-    # ========================================================
-
-    id = Column(
-        Integer,
-        primary_key=True,
-        index=True,
-    )
-
-    # ========================================================
-    # REVIEW
-    # ========================================================
-
-    review_id = Column(
-        Integer,
-        ForeignKey(
-            "reviews.id",
-            ondelete="CASCADE",
-        ),
-        nullable=False,
-        unique=True,
-    )
-
-    # ========================================================
-    # RISK FLAG
-    # ========================================================
-
-    risk_flag = Column(
-        Boolean,
-        nullable=False,
-        default=False,
-        index=True,
-    )
-
-    # ========================================================
-    # RISK LEVEL
-    # ========================================================
-
-    risk_level = Column(
-        String(50),
-        nullable=True,
-        index=True,
-    )
-
-    """
-    Giá trị:
-
-    LOW
-    MEDIUM
-    HIGH
-    """
-
-    # ========================================================
-    # RISK KEYWORD
-    # ========================================================
-
-    risk_keyword = Column(
-        String(255),
-        nullable=True,
-    )
-
-    # ========================================================
-    # TIMESTAMP
-    # ========================================================
-
-    created_at = Column(
-        DateTime,
-        nullable=False,
-        default=datetime.utcnow,
-    )
-
-    # ========================================================
-    # RELATIONSHIP
-    # ========================================================
-
-    review = relationship(
-        "Review",
-        back_populates="risk_detection",
-    )
+    review = relationship('Review', back_populates='risk_detection')
 
 
-# ============================================================
-# ANALYSIS HISTORY
-# ============================================================
+class ProductAnalysis(Base):
+    """Only the latest complete aggregate for each product."""
+    __tablename__ = 'product_analysis'
 
-class AnalysisHistory(Base):
-
-    __tablename__ = "analysis_history"
-
-    # ========================================================
-    # PRIMARY KEY
-    # ========================================================
-
-    id = Column(
-        Integer,
-        primary_key=True,
-        index=True,
-    )
-
-    # ========================================================
-    # PRODUCT
-    # ========================================================
-
-    product_id = Column(
-        Integer,
-        ForeignKey(
-            "products.id",
-            ondelete="CASCADE",
-        ),
-        nullable=False,
-        index=True,
-    )
-
-    # ========================================================
-    # REVIEW STATISTICS
-    # ========================================================
-
-    total_reviews = Column(
-        Integer,
-        nullable=False,
-        default=0,
-    )
-
-    analyzed_reviews = Column(
-        Integer,
-        nullable=False,
-        default=0,
-    )
-
-    # ========================================================
-    # SENTIMENT COUNTS
-    # ========================================================
-
-    positive_count = Column(
-        Integer,
-        nullable=False,
-        default=0,
-    )
-
-    negative_count = Column(
-        Integer,
-        nullable=False,
-        default=0,
-    )
-
-    neutral_count = Column(
-        Integer,
-        nullable=False,
-        default=0,
-    )
-
-    # ========================================================
-    # SENTIMENT RATES
-    # ========================================================
-
-    positive_rate = Column(
-        Float,
-        nullable=False,
-        default=0,
-    )
-
-    negative_rate = Column(
-        Float,
-        nullable=False,
-        default=0,
-    )
-
-    neutral_rate = Column(
-        Float,
-        nullable=False,
-        default=0,
-    )
-
-    # ========================================================
-    # ISSUE / RISK SNAPSHOT
-    # ========================================================
-
-    issue_summary = Column(
-        Text,
-        nullable=True,
-    )
-
-    risk_summary = Column(
-        Text,
-        nullable=True,
-    )
-
-    # Null on legacy histories: current reviews cannot reconstruct old ratings.
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey('products.id', ondelete='CASCADE'), nullable=False, unique=True)
+    total_reviews = Column(Integer, nullable=False, default=0)
+    analyzed_reviews = Column(Integer, nullable=False, default=0)
+    positive_count = Column(Integer, nullable=False, default=0)
+    negative_count = Column(Integer, nullable=False, default=0)
+    neutral_count = Column(Integer, nullable=False, default=0)
+    positive_rate = Column(Float, nullable=False, default=0)
+    negative_rate = Column(Float, nullable=False, default=0)
+    neutral_rate = Column(Float, nullable=False, default=0)
+    issue_summary = Column(Text, nullable=True)
+    risk_summary = Column(Text, nullable=True)
     rating_summary = Column(Text, nullable=True)
+    insights = Column(JSON, nullable=True)
+    analyzed_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
 
-    # ========================================================
-    # TIMESTAMP
-    # ========================================================
+    product = relationship('Product', back_populates='analysis')
 
-    analyzed_at = Column(
-        DateTime,
-        nullable=False,
-        default=datetime.utcnow,
-        index=True,
-    )
 
-    # ========================================================
-    # RELATIONSHIP
-    # ========================================================
+class SentimentTrend(Base):
+    """Small sentiment-only points; never a historical dashboard."""
+    __tablename__ = 'sentiment_trends'
 
-    product = relationship(
-        "Product",
-        back_populates="analysis_history",
-    )
+    id = Column(Integer, primary_key=True)
+    product_id = Column(Integer, ForeignKey('products.id', ondelete='CASCADE'), nullable=False)
+    total_reviews = Column(Integer, nullable=False)
+    analyzed_reviews = Column(Integer, nullable=False)
+    positive_count = Column(Integer, nullable=False)
+    negative_count = Column(Integer, nullable=False)
+    neutral_count = Column(Integer, nullable=False)
+    analyzed_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
-    # ========================================================
-    # INDEX
-    # ========================================================
-
-    __table_args__ = (
-
-        Index(
-            "ix_analysis_history_product_date",
-            "product_id",
-            "analyzed_at",
-        ),
-
-    )
+    __table_args__ = (Index('ix_sentiment_trends_product_date', 'product_id', 'analyzed_at', 'id'),)

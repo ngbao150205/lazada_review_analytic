@@ -1,0 +1,6 @@
+{
+  "rule_version": "product_comparison_sentiment_issues_v2",
+  "min_reviews_per_product": 10,
+  "difference_percentage_points": 10,
+  "max_findings": 3
+}

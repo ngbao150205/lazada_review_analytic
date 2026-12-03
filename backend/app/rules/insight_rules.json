@@ -1,0 +1,27 @@
+{
+  "rule_version": "product_overview_v3_sentiment_percentages",
+  "max_items": 3,
+  "very_positive_share": 0.75,
+  "groups": [
+    {
+      "id": "PRODUCT_QUALITY",
+      "title": "Chất lượng sản phẩm",
+      "action": "Rà soát chất lượng, kiểm tra khả năng hoạt động và hỗ trợ đổi trả hoặc bảo hành phù hợp."
+    },
+    {
+      "id": "SHIPPING_LOGISTICS",
+      "title": "Giao hàng và vận chuyển",
+      "action": "Kiểm tra đóng gói, thời gian xử lý đơn và phối hợp với đơn vị vận chuyển để cải thiện giao nhận."
+    },
+    {
+      "id": "CUSTOMER_SERVICE_RETURNS",
+      "title": "Hỗ trợ khách hàng và đổi trả",
+      "action": "Rà soát cách phản hồi khách hàng, giải quyết khiếu nại và thực hiện chính sách bảo hành, đổi trả rõ ràng."
+    },
+    {
+      "id": "PRICING_PROMOTIONS",
+      "title": "Giá cả và khuyến mãi",
+      "action": "Đối chiếu giá niêm yết, điều kiện ưu đãi và quà tặng; bảo đảm thông tin rõ ràng và thực hiện đúng cam kết."
+    }
+  ]
+}

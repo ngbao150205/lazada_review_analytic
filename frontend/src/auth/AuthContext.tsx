@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { API_BASE_URL, authRequest } from "../services/http";
-export type User = {id: number; email: string; full_name: string};
+export type User = {id: number; email: string; full_name: string; is_admin?: boolean};
 function clearProductState() {
   ["activeProductId", "lastAnalyzedProductUrl", "lastAnalyzedProductName"].forEach(key => localStorage.removeItem(key));
   Object.keys(sessionStorage).filter(key => key.startsWith("analysis-")).forEach(key => sessionStorage.removeItem(key));
@@ -54,4 +54,8 @@ export function RequireAuth() {
   if (error) return <div className="p-10 text-center"><p role="alert">{error}</p><button className="mt-4 text-blue-700 underline" onClick={() => void reload()}>Thử lại</button></div>;
   if (!user) return <Navigate to="/login" replace state={{from: location.pathname + location.search}} />;
   return <Outlet />;
+}
+export function RequireAdmin() {
+  const {user} = useAuth();
+  return user?.is_admin ? <Outlet /> : <Navigate to="/" replace />;
 }

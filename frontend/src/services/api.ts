@@ -19,8 +19,56 @@ import type {
  * ============================================================
  */
 
+export interface IssueEvidenceMatch {
+  rule_id: string;
+  keyword: string;
+  rule_reason: string;
+  strength: string;
+  weight: number;
+  text: string;
+  original_start: number;
+  original_end: number;
+  accepted: boolean;
+  reason: string;
+  routing_reason?: string | null;
+  routing_rule_id?: string | null;
+  context_matches?: { text: string; original_start: number; original_end: number; matched_text: string }[];
+}
+
+export interface IssueEvidence {
+  rule_version: string;
+  context_rules_version: string;
+  score: number;
+  threshold: number;
+  reason: string;
+  classification_source?: "text_rule" | "sentiment_policy";
+  decisive_rule_ids?: string[];
+  matches: IssueEvidenceMatch[];
+  excluded_occurrences?: IssueEvidenceMatch[];
+}
+
+export interface IssueAssessment {
+  rule_version: string;
+  eligible?: boolean;
+  needs_review: boolean;
+  reason: string;
+  has_weak_evidence: boolean;
+  issue_count: number;
+  review_check: { requested: boolean; triggers: string[]; sentiment: string | null; rating: number | null };
+}
+
+export interface ProductIssue {
+  id?: number;
+  review_id?: number;
+  issue_type: string;
+  matched_keyword: string;
+  evidence?: IssueEvidence | null;
+}
+
 export interface ProductReview {
   id: number;
+
+  customer_name?: string | null;
 
   review_id: string;
 
@@ -43,17 +91,12 @@ export interface ProductReview {
     | string
     | null;
 
-  issues: Array<{
-    issue_type: string;
-
-    matched_keyword: string;
-  }>;
+  issues: ProductIssue[];
+  issue_assessment?: IssueAssessment | null;
 
   risk:
     | {
         risk_flag: boolean;
-
-        risk_level: string;
 
         risk_keyword: string | null;
       }
@@ -108,21 +151,65 @@ export interface RatingSummary {
   average_rating: number | null;
 }
 
-export interface AnalysisHistoryItem {
+export interface InsightExample {
+  review_id: number;
+  review_reference: string;
+  quote: string;
+  rating: number | null;
+  polarity: string;
+  rule_id: string;
+}
+
+export interface InsightItem {
+  id: string;
+  title: string;
+  count: number;
+  evidence_key: string;
+  examples: InsightExample[];
+  text?: string;
+  reason?: string;
+  action?: string;
+  mixed?: boolean;
+  recurring?: boolean;
+  positive_count?: number;
+  negative_count?: number;
+}
+
+export interface ProductOverviewItem {
+  id: string;
+  title: string;
+  text?: string;
+  action?: string;
+}
+
+export interface ProductInsights {
+  rule_version: string;
+  overview: string;
+  assessment: {
+    level: "insufficient" | "very_positive" | "positive" | "neutral" | "negative" | "mixed";
+    label: string;
+  };
+  strengths: ProductOverviewItem[];
+  weaknesses: ProductOverviewItem[];
+  priorities: ProductOverviewItem[];
+  priority_source: "risk" | "weakness" | "none";
+}
+
+export interface InsightEvidenceResponse {
+  source: "snapshot" | "current";
+  note: string;
+  reviews: {id: number; review_reference: string; content: string; rating: number | null; review_date?: string | null}[];
+  pagination: {page: number; page_size: number; total_reviews: number; total_pages: number};
+}
+
+export interface SentimentTrendPoint {
   id: number;
-  product_id: number;
+  analyzed_at: string;
   total_reviews: number;
   analyzed_reviews: number;
-  positive_count: number;
-  negative_count: number;
-  neutral_count: number;
   positive_rate: number;
   negative_rate: number;
   neutral_rate: number;
-  issue_summary: Record<string, number>;
-  risk_summary: Record<string, number>;
-  rating_summary?: RatingSummary | null;
-  analyzed_at: string;
 }
 
 export interface ProductAnalysisApiResponse {
@@ -135,7 +222,6 @@ export interface ProductAnalysisApiResponse {
     seller_name?: string | null;
     rating?: number | null;
     product_type?: string | null;
-    category?: string | null;
     total_reviews: number;
     is_active?: boolean;
     created_at?: string | null;
@@ -154,15 +240,16 @@ export interface ProductAnalysisApiResponse {
     neutral_rate: number;
     issue_summary: Record<string, number>;
     risk_summary: Record<string, number>;
+    risk_summary_source?: "snapshot" | "current" | "unavailable";
+    risk_total_reviews?: number;
     rating_summary?: RatingSummary | null;
     rating_summary_source?: "snapshot" | "current" | "unavailable";
-    history_id?: number | null;
+    insights?: ProductInsights | null;
+    insights_source?: "snapshot" | "current" | "unavailable";
     analyzed_at?: string | null;
   };
 
-  latest_history?: AnalysisHistoryItem | null;
-  selected_history?: AnalysisHistoryItem | null;
-  histories?: AnalysisHistoryItem[];
+  sentiment_trend: SentimentTrendPoint[];
 }
 
 
@@ -334,45 +421,12 @@ export async function analyzeProduct(
  * review_analysis
  * issue_analysis
  * risk_detection
- * analysis_history
+ * product_analysis / sentiment_trends
  */
 
-export async function getProductAnalysis(
-  productId: string | number,
-  historyId?: string | number | null
-): Promise<ProductAnalysisApiResponse> {
-  const url = historyId
-    ? `${API_BASE_URL}/products/${productId}/analysis?history_id=${historyId}`
-    : `${API_BASE_URL}/products/${productId}/analysis`;
-
-  const response = await apiFetch(url);
-
-  if (!response.ok) {
-    throw new Error(
-      await parseError(
-        response
-      )
-    );
-  }
-
-  return response.json();
-}
-
-export async function getProductHistories(
-  productId: string | number
-): Promise<{ histories: AnalysisHistoryItem[] }> {
-  const response = await apiFetch(
-    `${API_BASE_URL}/products/${productId}/histories`
-  );
-
-  if (!response.ok) {
-    throw new Error(
-      await parseError(
-        response
-      )
-    );
-  }
-
+export async function getProductAnalysis(productId: string | number): Promise<ProductAnalysisApiResponse> {
+  const response = await apiFetch(`${API_BASE_URL}/products/${productId}/analysis`);
+  if (!response.ok) throw new Error(await parseError(response));
   return response.json();
 }
 
@@ -469,7 +523,6 @@ export type ProductHistoryItem = {
   total_reviews: number;
   stored_total_reviews?: number;
   product_type?: string;
-  category?: string;
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;

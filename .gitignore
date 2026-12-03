@@ -81,8 +81,20 @@ __pycache__/
 !examples/reviews.csv
 *.xlsx
 *.xls
-!backend/tests/fixtures/reviews.xls
 *.jsonl
+
+# ==================================
+# Local tests and documentation
+# ==================================
+
+tests/
+__tests__/
+test_*.py
+*_test.py
+*.test.*
+*.spec.*
+*.[mM][dD]
+!/README.md
 
 
 # ==================================
@@ -100,11 +112,6 @@ __pycache__/
 *.vec
 *.npy
 *.npz
-
-# Ship only the active v3 weights/encoder with source for reproducible clones.
-!ai-service/models/underthesea_bilstm_custom_vocab_v3/fold[1-5].keras
-!ai-service/models/underthesea_bilstm_custom_vocab_v3/label_encoder.pkl
-
 
 # ==================================
 # Database
@@ -170,6 +177,12 @@ artifacts/
 playwright-report/
 test-results/
 
-# Only the active model directory belongs in source control.
+# Keep the active FastText export, including required binary artifacts.
 ai-service/models/*
-!ai-service/models/underthesea_bilstm_custom_vocab_v3/
+!ai-service/models/DaNhanh_FastText/
+ai-service/models/DaNhanh_FastText/*
+!ai-service/models/DaNhanh_FastText/meta.json
+!ai-service/models/DaNhanh_FastText/artifacts.pkl
+!ai-service/models/DaNhanh_FastText/predict.py
+!ai-service/models/DaNhanh_FastText/seed42/
+!ai-service/models/DaNhanh_FastText/seed42/fold[1-5].keras

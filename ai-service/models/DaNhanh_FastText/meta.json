@@ -1,0 +1,28 @@
+{
+  "best_seed": 42,
+  "results": [
+    {
+      "seed": 42,
+      "oof_f1": 0.8890586476879099,
+      "test_acc": 0.9051146384479718,
+      "test_f1": 0.8940042972557253,
+      "params_per_model": 828995
+    },
+    {
+      "seed": 43,
+      "oof_f1": 0.8873026753724327,
+      "test_acc": 0.9005291005291005,
+      "test_f1": 0.8894017268869433,
+      "params_per_model": 828995
+    },
+    {
+      "seed": 44,
+      "oof_f1": 0.886587583203422,
+      "test_acc": 0.9068783068783068,
+      "test_f1": 0.8966334538983879,
+      "params_per_model": 828995
+    }
+  ],
+  "n_folds": 5,
+  "note": "Ensemble 5 fold (trung bình xác suất). Seed chọn theo OOF F1 trên pool, không dùng test."
+}
