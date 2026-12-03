@@ -1,12 +1,8 @@
-from database.base import Base
-from database.connection import engine
-from database import models
+"""Create the current schema and apply the same migrations as backend startup."""
+from database.init_db import init_db
 
 
-print("Creating database tables...")
-
-Base.metadata.create_all(
-    bind=engine
-)
-
-print("Database tables created successfully.")
+if __name__ == "__main__":
+    print("Initializing database schema...")
+    init_db()
+    print("Database schema initialized successfully.")

@@ -1,4 +1,8 @@
+from datetime import datetime
+
 from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.schemas.user import PublicUserResponse
 
 
 class EmailRequest(BaseModel):
@@ -27,3 +31,12 @@ class LoginRequest(EmailRequest):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=30, max_length=200)
     password: str = Field(min_length=10, max_length=128)
+
+
+class AuthUserResponse(BaseModel):
+    user: PublicUserResponse
+
+
+class ApiTokenResponse(BaseModel):
+    token: str
+    expires_at: datetime

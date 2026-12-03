@@ -1,16 +1,8 @@
 import { BarChart, Bar, Cell, LabelList, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { chartColors } from "./chartColors";
+import { getIssueLabel } from "../services/issueView";
 
 interface IssueChartProps { data: Record<string, number>; }
-const issueLabelMap: Record<string, string> = {
-  PRODUCT_QUALITY: "Chất lượng sản phẩm",
-  SHIPPING_LOGISTICS: "Giao hàng và vận chuyển",
-  CUSTOMER_SERVICE_RETURNS: "Dịch vụ khách hàng và đổi trả",
-  PRICING_PROMOTIONS: "Giá cả và khuyến mãi",
-  SHIPPING: "Giao hàng và vận chuyển",
-  CUSTOMER_SERVICE: "Dịch vụ khách hàng",
-  PRICE: "Giá cả", PACKAGING: "Đóng gói", OTHER: "Vấn đề khác",
-};
 const issueColors: Record<string, string> = {
   PRODUCT_QUALITY: chartColors.negative,
   SHIPPING_LOGISTICS: chartColors.neutral,
@@ -23,9 +15,9 @@ const issueColors: Record<string, string> = {
 };
 
 export default function IssueChart({ data }: IssueChartProps) {
-  const chartData = Object.entries(data || {}).map(([key, value]) => ({
-    key, name: issueLabelMap[key] || key, value, color: issueColors[key] || chartColors.muted,
-    shortName: (issueLabelMap[key] || key).length > 22 ? `${(issueLabelMap[key] || key).slice(0, 22)}…` : issueLabelMap[key] || key,
+  const chartData = Object.entries(data || {}).filter(([key, value]) => getIssueLabel(key) && value > 0).map(([key, value]) => ({
+    key, name: getIssueLabel(key), value, color: issueColors[key] || chartColors.muted,
+    shortName: (getIssueLabel(key)).length > 22 ? `${(getIssueLabel(key)).slice(0, 22)}…` : getIssueLabel(key),
   }));
   return <section aria-labelledby="issue-chart-title" className="dashboard-panel">
     <h2 id="issue-chart-title" className="dashboard-panel__title">Các vấn đề được phát hiện</h2>

@@ -2,7 +2,7 @@ import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart,
   Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import type { AnalysisHistoryItem, RatingSummary } from "../services/api";
+import type { SentimentTrendPoint, RatingSummary } from "../services/api";
 import { Link } from "react-router-dom";
 import { chartColors } from "./chartColors";
 
@@ -30,11 +30,11 @@ export function RatingChart({ summary, source }: {
       </div>
       {!summary ? (
         <p className="my-6 rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">
-          Lần phân tích cũ chưa lưu phân bố số sao. Chọn lần mới nhất để xem số sao hiện có.
+          Chưa có thống kê số sao cho sản phẩm.
         </p>
       ) : <>
         {source === "current" && <p className="dashboard-notice dashboard-notice--compact">
-          Số sao lấy từ đánh giá hiện có; lần phân tích này chưa lưu thống kê số sao.
+          Số sao được tổng hợp từ đánh giá hiện có.
         </p>}
         {summary.rated_reviews > 0 ? <div className="mt-5 h-60" aria-hidden="true">
           <ResponsiveContainer width="100%" height="100%">
@@ -74,7 +74,7 @@ export function RiskChart({ summary, totalReviews, productId, source }: {
     <h2 id="risk-chart-title" className="dashboard-panel__title">Cảnh báo rủi ro</h2>
     <p className="dashboard-panel__description">Dấu hiệu lừa đảo, hàng giả, hàng nhái hoặc fake trong đánh giá.</p>
     {source === "unavailable" ? <p className="my-6 rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">
-      Lần phân tích cũ chưa lưu thống kê theo quy tắc mới. Chọn lần mới nhất để xem cảnh báo hiện có.
+      Chưa có thống kê cảnh báo cho sản phẩm.
     </p> : <>
       {source === "current" && <p className="dashboard-notice dashboard-notice--compact">Cảnh báo được xét theo quy tắc mới trên toàn bộ đánh giá hiện có.</p>}
       {totalReviews > 0 ? <div className="relative mt-3 h-60" aria-hidden="true">
@@ -94,17 +94,17 @@ export function RiskChart({ summary, totalReviews, productId, source }: {
   </section>;
 }
 
-export function AnalysisTrendChart({ histories, selectedId }: { histories: AnalysisHistoryItem[]; selectedId?: number | null }) {
-  const data = [...histories].reverse().map((history, index) => ({
-    name: `Lần ${index + 1}`, positive: history.analyzed_reviews ? history.positive_rate : null,
+export function AnalysisTrendChart({ points }: { points: SentimentTrendPoint[] }) {
+  const data = points.map((history, index) => ({
+    name: `Mốc ${index + 1}`, positive: history.analyzed_reviews ? history.positive_rate : null,
     negative: history.analyzed_reviews ? history.negative_rate : null,
     neutral: history.analyzed_reviews ? history.neutral_rate : null, id: history.id, total: history.total_reviews,
     time: new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(history.analyzed_at) ? history.analyzed_at : `${history.analyzed_at}Z`).toLocaleString("vi-VN"),
   }));
   return <section aria-labelledby="trend-chart-title" className="dashboard-panel">
-    <h2 id="trend-chart-title" className="dashboard-panel__title">Xu hướng qua các lần phân tích</h2>
-    <p className="dashboard-panel__description">So sánh tỷ lệ cảm xúc trên tập đánh giá đã phân tích ở mỗi lần chạy.</p>
-    {data.filter((entry) => entry.positive !== null).length < 2 ? <p className="mt-5 rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">Cần ít nhất 2 lần có kết quả phân tích cảm xúc để so sánh xu hướng.</p> : <>
+    <h2 id="trend-chart-title" className="dashboard-panel__title">Xu hướng cảm xúc</h2>
+    <p className="dashboard-panel__description">Tỷ lệ cảm xúc trên tập đánh giá đã lưu tại mỗi mốc cập nhật sản phẩm.</p>
+    {data.filter((entry) => entry.positive !== null).length < 2 ? <p className="mt-5 rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">Cần ít nhất 2 mốc có kết quả cảm xúc. Phân tích URL của cùng sản phẩm để cập nhật xu hướng.</p> : <>
       <div className="mt-6 h-64" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 10, right: 18, bottom: 0, left: -12 }}>
@@ -122,20 +122,16 @@ export function AnalysisTrendChart({ histories, selectedId }: { histories: Analy
       <div className="mt-3 flex flex-wrap justify-center gap-5 text-xs text-slate-600">
         {[[chartColors.positive, "Positive", "solid"], [chartColors.negative, "Negative", "dashed"], [chartColors.neutral, "Neutral", "dotted"]].map(([color, name, style]) => <span key={name} className="flex items-center gap-2 font-medium"><span aria-hidden="true" className="dashboard-line-key" style={{ borderColor: color, borderTopStyle: style as "solid" | "dashed" | "dotted" }} />{name}</span>)}
       </div>
-      <details className="mt-4 text-sm text-slate-600">
-        <summary className="cursor-pointer font-medium">Xem số liệu từng lần phân tích</summary>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full whitespace-nowrap text-left text-xs">
-            <caption className="sr-only">Tỷ lệ cảm xúc theo lần phân tích</caption>
-            <thead><tr>{["Lần phân tích", "Thời gian", "Đánh giá", "Positive", "Negative", "Neutral"].map((name) => <th key={name} scope="col" className="p-2">{name}</th>)}</tr></thead>
-            <tbody>{data.map((entry) => <tr key={entry.id} className={entry.id === selectedId ? "bg-[#e8e8e5]" : "border-t border-[#dededb]"}>
-              <th scope="row" className="p-2">{entry.name}{entry.id === selectedId ? " (đang chọn)" : ""}</th>
-              <td className="p-2">{entry.time}</td><td className="p-2">{number(entry.total)}</td>
-              <td className="p-2">{entry.positive == null ? "—" : `${entry.positive}%`}</td><td className="p-2">{entry.negative == null ? "—" : `${entry.negative}%`}</td><td className="p-2">{entry.neutral == null ? "—" : `${entry.neutral}%`}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>
-      </details>
+      <div className="sr-only"><table>
+        <caption>Tỷ lệ cảm xúc qua các mốc cập nhật</caption>
+        <thead><tr>{["Thời gian", "Đánh giá", "Positive", "Negative", "Neutral"].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
+        <tbody>{data.map(entry => <tr key={entry.id}>
+          <th scope="row">{entry.time}</th><td>{entry.total}</td>
+          <td>{entry.positive == null ? "Chưa có nhãn" : `${entry.positive}%`}</td>
+          <td>{entry.negative == null ? "Chưa có nhãn" : `${entry.negative}%`}</td>
+          <td>{entry.neutral == null ? "Chưa có nhãn" : `${entry.neutral}%`}</td>
+        </tr>)}</tbody>
+      </table></div>
     </>}
   </section>;
 }

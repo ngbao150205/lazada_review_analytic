@@ -1,8 +1,8 @@
 import { API_BASE_URL, apiFetch } from "../services/http";
 import { useEffect, useMemo, useState } from "react";
 import type { ProductIssue } from "../services/api";
-import IssueEvidenceDetails from "../components/IssueEvidenceDetails";
-import { ProductPageState, ProductPagination, ProductRating, ProductSentiment } from "../components/ProductPageUI";
+import { getClassifiedIssues, getIssueLabel } from "../services/issueView";
+import { ProductPageState, ProductPagination, ProductReviewHeader, ProductSentiment } from "../components/ProductPageUI";
 
 import {
   useParams,
@@ -31,6 +31,7 @@ type ReviewItem = {
   id: number;
   review_id?: string | number | null;
   platform_review_id?: string | number | null;
+  customer_name?: string | null;
   content: string;
   rating?: number | null;
   review_date?: string | null;
@@ -88,39 +89,6 @@ function getTotalPages(json: ReviewsApiResponse): number {
   }
 
   return json.pagination?.total_pages || 1;
-}
-
-function getIssueLabel(issueType: string): string {
-  const labels: Record<string, string> = {
-    PRODUCT_QUALITY: "Chất lượng sản phẩm",
-    SHIPPING_LOGISTICS: "Giao hàng và vận chuyển",
-    CUSTOMER_SERVICE_RETURNS: "Dịch vụ khách hàng và đổi trả",
-    PRICING_PROMOTIONS: "Giá cả và khuyến mãi",
-    OTHER: "Vấn đề khác",
-  };
-
-  return labels[issueType] || issueType;
-}
-
-function formatDate(value?: string | null): string {
-  if (!value) {
-    return "Không rõ ngày";
-  }
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return date.toLocaleString("vi-VN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
 }
 
 function getReviewDisplayId(review: ReviewItem): string | number {
@@ -215,20 +183,14 @@ function Issues() {
     fetchAllReviews();
   }, [productId]);
 
-  const reviewsWithIssues = useMemo(() => {
-    return reviews.filter((review) => {
-      return Array.isArray(review.issues) && review.issues.length > 0;
-    });
-  }, [reviews]);
-
   const flattenedIssues: FlattenedIssue[] = useMemo(() => {
-    return reviewsWithIssues.flatMap((review) => {
-      return (review.issues || []).map((issue) => ({
+    return reviews.flatMap((review) => {
+      return getClassifiedIssues(review.issues).map((issue) => ({
         review,
         issue,
       }));
     });
-  }, [reviewsWithIssues]);
+  }, [reviews]);
 
   const issueSummary = useMemo(() => {
     const summary: Record<string, number> = {};
@@ -272,14 +234,12 @@ function Issues() {
         selectedSentiment === "ALL" || reviewSentiment === selectedSentiment;
 
       const content = review.content || "";
-      const keyword = issue.matched_keyword || "";
       const issueType = issue.issue_type || "";
       const reviewId = String(getReviewDisplayId(review));
 
       const matchSearch =
         query === "" ||
-        content.toLowerCase().includes(query) ||
-        keyword.toLowerCase().includes(query) ||
+        (content + " " + (review.customer_name || "")).toLowerCase().includes(query) ||
         issueType.toLowerCase().includes(query) ||
         reviewSentiment.toLowerCase().includes(query) ||
         reviewId.toLowerCase().includes(query);
@@ -308,15 +268,14 @@ function Issues() {
       <div className="product-panel"><div className="product-toolbar"><h2 className="product-panel__title">Bộ lọc phản ánh</h2><div className="product-toolbar__filters">
         <div className="product-field"><label htmlFor="issues-type">Nhóm vấn đề</label><select id="issues-type" value={selectedIssueType} onChange={event => setSelectedIssueType(event.target.value)} className="product-select"><option value="ALL">Tất cả vấn đề</option>{issueTypes.map(({ issueType }) => <option key={issueType} value={issueType}>{getIssueLabel(issueType)}</option>)}</select></div>
         <div className="product-field"><label htmlFor="issues-sentiment">Cảm xúc</label><select id="issues-sentiment" value={selectedSentiment} onChange={event => setSelectedSentiment(event.target.value as SentimentFilter)} className="product-select"><option value="ALL">Tất cả cảm xúc</option><option value="Positive">Positive</option><option value="Neutral">Neutral</option><option value="Negative">Negative</option></select></div>
-        <div className="product-field"><label htmlFor="issues-search">Tìm phản ánh</label><div className="product-search"><Search aria-hidden="true" size={16} strokeWidth={1.5} /><input id="issues-search" value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Nội dung, từ khóa hoặc mã đánh giá…" className="product-input" /></div></div>
+        <div className="product-field"><label htmlFor="issues-search">Tìm phản ánh</label><div className="product-search"><Search aria-hidden="true" size={16} strokeWidth={1.5} /><input id="issues-search" value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Nội dung hoặc người mua…" className="product-input" /></div></div>
       </div></div></div>
       <p className="product-muted" role="status">{filteredIssues.length.toLocaleString("vi-VN")} phản ánh phù hợp · Trang {safePage} / {pages}</p>
       {visibleIssues.length === 0 ? <ProductPageState title="Không có phản ánh phù hợp"><p>Thử thay đổi nhóm vấn đề, cảm xúc hoặc từ khóa tìm kiếm.</p><button type="button" onClick={() => { setSelectedIssueType("ALL"); setSelectedSentiment("ALL"); setSearchText(""); }} className="product-button product-button--outline">Đặt lại bộ lọc</button></ProductPageState>
         : <div className="product-review-list">{visibleIssues.map(({ review, issue }, index) => <article key={`${review.id}-${issue.issue_type}-${issue.matched_keyword}-${index}`} className="product-review">
-          <div className="product-review__header"><div><h3>Đánh giá #{getReviewDisplayId(review)}</h3><p className="product-review__date">{formatDate(review.review_date)}</p></div><ProductRating rating={review.rating} /></div>
-          <div className="product-review__tags"><span className="product-badge">{getIssueLabel(issue.issue_type)}</span>{issue.matched_keyword && <span className="product-badge">Từ khóa: {issue.matched_keyword}</span>}<ProductSentiment sentiment={review.sentiment?.sentiment} />{review.risk?.risk_flag && <span className="product-badge product-badge--risk">Cảnh báo rủi ro{review.risk.risk_keyword && ` · ${review.risk.risk_keyword}`}</span>}</div>
+          <ProductReviewHeader customerName={review.customer_name} date={review.review_date} rating={review.rating} />
+          <div className="product-review__tags"><span className="product-badge">{getIssueLabel(issue.issue_type)}</span><ProductSentiment sentiment={review.sentiment?.sentiment} />{review.risk?.risk_flag && <span className="product-badge product-badge--risk">Cảnh báo rủi ro</span>}</div>
           <p className="product-review__content">{review.content || "Không có nội dung đánh giá."}</p>
-          <IssueEvidenceDetails evidence={issue.evidence} label={getIssueLabel(issue.issue_type)} />
         </article>)}</div>}
       <ProductPagination page={safePage} totalPages={pages} onChange={setPage} label="Phân trang phản ánh" />
     </section>

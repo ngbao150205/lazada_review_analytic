@@ -1,4 +1,5 @@
-import { History, Home, PlayCircle } from "lucide-react";
+import { History, Home, PlayCircle, Users, Flag } from "lucide-react";
+import { useAuth } from "../auth/AuthContext";
 import { matchPath, NavLink, useLocation } from "react-router-dom";
 import "./Sidebar.css";
 
@@ -9,9 +10,14 @@ const items = [
 ];
 
 function Sidebar() {
+  const {user} = useAuth();
+  const navigation = user?.is_admin ? [
+    {to: "/admin/users", label: "Quản lý người dùng", icon: Users, end: false},
+    {to: "/admin/reports", label: "Báo cáo sai nhãn", icon: Flag, end: false},
+  ] : items;
   const { pathname } = useLocation();
   // Derive selection from the URL so clicks and Back/Forward stay in sync.
-  const activeIndex = items.findIndex(({ to, end }) => matchPath({ path: to, end }, pathname));
+  const activeIndex = navigation.findIndex(({ to, end }) => matchPath({ path: to, end }, pathname));
 
   return (
     <aside aria-label="Sentiment AI" className="fixed left-4 top-1/2 z-40 hidden -translate-y-1/2 lg:block">
@@ -24,7 +30,7 @@ function Sidebar() {
             opacity: activeIndex < 0 ? 0 : 1,
           }}
         />
-        {items.map(({ to, label, icon: Icon, end }) => (
+        {navigation.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}

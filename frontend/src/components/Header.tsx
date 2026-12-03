@@ -36,7 +36,7 @@ export default function Header() {
       </div>
 
       <div className="glass-header__actions">
-        <NavLink
+        {user?.is_admin ? <span className="glass-header__account" title="Quản trị viên"><UserRound aria-hidden="true" size={20} strokeWidth={1.5} /><span className="glass-header__name">{user.full_name}</span></span> : <NavLink
           to="/account"
           aria-label={user?.full_name ? `Tài khoản: ${user.full_name}` : "Tài khoản"}
           title={user?.full_name || "Tài khoản"}
@@ -44,7 +44,7 @@ export default function Header() {
         >
           <UserRound aria-hidden="true" size={20} strokeWidth={1.5} />
           <span className="glass-header__name">{user?.full_name || "Tài khoản"}</span>
-        </NavLink>
+        </NavLink>}
         <span aria-hidden="true" className="glass-header__divider" />
         <button
           type="button"

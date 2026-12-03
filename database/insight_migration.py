@@ -1,9 +1,8 @@
-"""Add narrative snapshots and source scope without rewriting past runs."""
+"""Add source scope to products created before import metadata was introduced."""
 from sqlalchemy import inspect, text
 
 
 def migrate_product_insights(connection):
-    for table, column in (("analysis_history", "insights"), ("products", "collection_context")):
-        columns = {item["name"] for item in inspect(connection).get_columns(table)}
-        if column not in columns:
-            connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} JSON"))
+    columns = {item["name"] for item in inspect(connection).get_columns("products")}
+    if "collection_context" not in columns:
+        connection.execute(text("ALTER TABLE products ADD COLUMN collection_context JSON"))

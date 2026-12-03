@@ -3,7 +3,9 @@ import {
   createBrowserRouter,
 } from "react-router-dom";
 
-import { RequireAuth } from "../auth/AuthContext";
+import { RequireAuth, RequireAdmin, useAuth } from "../auth/AuthContext";
+import AdminUsers from "../pages/AdminUsers";
+import AdminReports from "../pages/AdminReports";
 import Auth from "../pages/Auth";
 import Account from "../pages/Account";
 import DashboardLayout from "../layouts/DashboardLayout";
@@ -19,17 +21,24 @@ import Issues from "../pages/Issues";
 import Risk from "../pages/Risk";
 import Competitor from "../pages/Competitor";
 
+function HomeEntry() {
+  const {user} = useAuth();
+  return user?.is_admin ? <Navigate to="/admin/users" replace /> : <DashboardLayout fullWidth><Home /></DashboardLayout>;
+}
+
 const router = createBrowserRouter([
   ...(["login", "register", "forgot-password", "reset-password"] as const).map(mode => ({path: `/${mode}`, element: <Auth key={mode} mode={mode} />})),
   {element: <RequireAuth />, children: [
+  {element: <RequireAdmin />, children: [
+    {path: "/admin", element: <Navigate to="/admin/users" replace />},
+    {path: "/admin/learning", element: <Navigate to="/admin/reports" replace />},
+    {path: "/admin/users", element: <DashboardLayout><AdminUsers /></DashboardLayout>},
+    {path: "/admin/reports", element: <DashboardLayout><AdminReports /></DashboardLayout>},
+  ]},
   {path: "/account", element: <DashboardLayout><Account /></DashboardLayout>},
   {
     path: "/",
-    element: (
-      <DashboardLayout fullWidth>
-        <Home />
-      </DashboardLayout>
-    ),
+    element: <HomeEntry />,
   },
 
   {

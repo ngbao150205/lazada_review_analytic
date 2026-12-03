@@ -20,6 +20,19 @@ export function ProductRating({ rating }: { rating?: number | null }) {
   </span>;
 }
 
+export function ProductReviewHeader({customerName, date, rating}: {
+  customerName?: string | null; date?: string | null; rating?: number | null;
+}) {
+  const parsedDate = date ? new Date(date) : null;
+  return <div className="product-review__header">
+    <div><h3>{customerName?.trim() || "Người mua"}</h3>
+      {parsedDate && !Number.isNaN(parsedDate.getTime()) && <p className="product-review__date">
+        <time dateTime={parsedDate.toISOString()}>{parsedDate.toLocaleString("vi-VN")}</time>
+      </p>}
+    </div><ProductRating rating={rating} />
+  </div>;
+}
+
 export function ProductSentiment({ sentiment }: { sentiment?: string | null }) {
   if (!sentiment) return null;
   const labels: Record<string, string> = { Positive: "Positive", Neutral: "Neutral", Negative: "Negative" };

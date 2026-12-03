@@ -1,5 +1,5 @@
 {
-  "rule_version": "issue_camera_context_v8",
+  "rule_version": "issue_classified_only_v9",
   "scoring": {
     "threshold": 3,
     "aggregation": "max_rule_weight"
@@ -84,9 +84,6 @@
       "id": "general.product_quality.strong",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -130,9 +127,6 @@
       "id": "general.product_quality.moderate",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -167,9 +161,6 @@
       "id": "general.product_quality.generic_criticism",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -200,9 +191,6 @@
       "id": "general.product_quality.weak",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "weak",
       "weight": 1,
       "requires_negative_context": false,
@@ -223,9 +211,6 @@
       "id": "general.shipping_logistics.strong",
       "issue_type": "SHIPPING_LOGISTICS",
       "label": "Giao hàng và vận chuyển",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -258,9 +243,6 @@
       "id": "general.shipping_logistics.moderate",
       "issue_type": "SHIPPING_LOGISTICS",
       "label": "Giao hàng và vận chuyển",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -299,9 +281,6 @@
       "id": "general.customer_service_returns.strong",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
       "label": "Dịch vụ khách hàng và đổi trả",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -336,9 +315,6 @@
       "id": "general.customer_service_returns.moderate",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
       "label": "Dịch vụ khách hàng và đổi trả",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -378,9 +354,6 @@
       "id": "general.customer_service_returns.weak",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
       "label": "Dịch vụ khách hàng và đổi trả",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "weak",
       "weight": 1,
       "requires_negative_context": false,
@@ -403,9 +376,6 @@
       "id": "general.pricing_promotions.strong",
       "issue_type": "PRICING_PROMOTIONS",
       "label": "Giá cả và khuyến mãi",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -431,9 +401,6 @@
       "id": "general.pricing_promotions.moderate",
       "issue_type": "PRICING_PROMOTIONS",
       "label": "Giá cả và khuyến mãi",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -461,9 +428,6 @@
       "id": "general.pricing_promotions.weak",
       "issue_type": "PRICING_PROMOTIONS",
       "label": "Giá cả và khuyến mãi",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "weak",
       "weight": 1,
       "requires_negative_context": false,
@@ -484,9 +448,6 @@
       "id": "fmcg_beauty_health.product_quality.strong",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "FMCG_BEAUTY_HEALTH"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -514,9 +475,6 @@
       "id": "fmcg_beauty_health.product_quality.moderate",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "FMCG_BEAUTY_HEALTH"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -538,9 +496,6 @@
       "id": "fmcg_beauty_health.shipping_logistics.moderate",
       "issue_type": "SHIPPING_LOGISTICS",
       "label": "Giao hàng và vận chuyển",
-      "product_groups": [
-        "FMCG_BEAUTY_HEALTH"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -560,9 +515,6 @@
       "id": "fmcg_beauty_health.customer_service_returns.moderate",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
       "label": "Dịch vụ khách hàng và đổi trả",
-      "product_groups": [
-        "FMCG_BEAUTY_HEALTH"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -583,9 +535,6 @@
       "id": "electronics_tech.product_quality.strong",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "ELECTRONICS_TECH"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -614,9 +563,6 @@
       "id": "electronics_tech.product_quality.moderate",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "ELECTRONICS_TECH"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -651,9 +597,6 @@
       "id": "electronics_tech.product_quality.weak",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "ELECTRONICS_TECH"
-      ],
       "strength": "weak",
       "weight": 1,
       "requires_negative_context": false,
@@ -668,9 +611,6 @@
       "id": "electronics_tech.shipping_logistics.strong",
       "issue_type": "SHIPPING_LOGISTICS",
       "label": "Giao hàng và vận chuyển",
-      "product_groups": [
-        "ELECTRONICS_TECH"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -684,9 +624,6 @@
       "id": "electronics_tech.shipping_logistics.moderate",
       "issue_type": "SHIPPING_LOGISTICS",
       "label": "Giao hàng và vận chuyển",
-      "product_groups": [
-        "ELECTRONICS_TECH"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -705,9 +642,6 @@
       "id": "electronics_tech.customer_service_returns.strong",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
       "label": "Dịch vụ khách hàng và đổi trả",
-      "product_groups": [
-        "ELECTRONICS_TECH"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -727,9 +661,6 @@
       "id": "electronics_tech.customer_service_returns.moderate",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
       "label": "Dịch vụ khách hàng và đổi trả",
-      "product_groups": [
-        "ELECTRONICS_TECH"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -752,9 +683,6 @@
       "id": "fashion_accessories.product_quality.strong",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "FASHION_ACCESSORIES"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -778,9 +706,6 @@
       "id": "fashion_accessories.product_quality.moderate",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "FASHION_ACCESSORIES"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -810,9 +735,6 @@
       "id": "fashion_accessories.product_quality.weak",
       "issue_type": "PRODUCT_QUALITY",
       "label": "Chất lượng sản phẩm",
-      "product_groups": [
-        "FASHION_ACCESSORIES"
-      ],
       "strength": "weak",
       "weight": 1,
       "requires_negative_context": false,
@@ -835,9 +757,6 @@
       "id": "fashion_accessories.shipping_logistics.moderate",
       "issue_type": "SHIPPING_LOGISTICS",
       "label": "Giao hàng và vận chuyển",
-      "product_groups": [
-        "FASHION_ACCESSORIES"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -858,9 +777,6 @@
       "id": "fashion_accessories.customer_service_returns.moderate",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
       "label": "Dịch vụ khách hàng và đổi trả",
-      "product_groups": [
-        "FASHION_ACCESSORIES"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -883,9 +799,6 @@
     {
       "id": "general.product_quality.visual_mismatch",
       "issue_type": "PRODUCT_QUALITY",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -902,9 +815,6 @@
     {
       "id": "fashion_accessories.product_quality.excessive_thinness",
       "issue_type": "PRODUCT_QUALITY",
-      "product_groups": [
-        "FASHION_ACCESSORIES"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -918,9 +828,10 @@
         "nhũn nhoét"
       ],
       "patterns": [
-        "(?:quá|rất)\\s+mỏng",
+        "quá\\s+mỏng",
         "mỏng\\s+(?:quá|te|tang|dính|(?:đến|tới)\\s+mức|như\\s+tờ\\s+giấy)",
-        "(?:vải|quần|áo|chất\\s+liệu|chất\\s+vải)(?:\\s+(?:nhung|jean|kaki|cotton|vải|nỉ|lụa)){0,2}\\s+(?:hơi\\s+)?(?:nhàu(?:\\s+(?:nhĩ|nhỉ|nát))?|nhũn\\s+nhoét)"
+        "(?:vải|quần|áo|chất\\s+liệu|chất\\s+vải)(?:\\s+(?:nhung|jean|kaki|cotton|vải|nỉ|lụa)){0,2}\\s+(?:hơi\\s+)?(?:nhàu(?:\\s+(?:nhĩ|nhỉ|nát))?|nhũn\\s+nhoét)",
+        "(?:vải|quần|áo|chất\\s+liệu)(?:\\s+(?:nhung|jean|kaki|cotton|vải|nỉ|lụa)){0,2}\\s+rất\\s+mỏng"
       ],
       "negation_subjects": [
         "vải",
@@ -937,9 +848,6 @@
     {
       "id": "fashion_accessories.product_quality.sewing_defect",
       "issue_type": "PRODUCT_QUALITY",
-      "product_groups": [
-        "FASHION_ACCESSORIES"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -960,9 +868,6 @@
     {
       "id": "fashion_accessories.product_quality.inaccurate_size",
       "issue_type": "PRODUCT_QUALITY",
-      "product_groups": [
-        "FASHION_ACCESSORIES"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -980,9 +885,6 @@
     {
       "id": "general.shipping_logistics.contextual_delay",
       "issue_type": "SHIPPING_LOGISTICS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1005,9 +907,6 @@
     {
       "id": "general.shipping_logistics.packaging_damage",
       "issue_type": "SHIPPING_LOGISTICS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1026,9 +925,6 @@
     {
       "id": "general.shipping_logistics.inadequate_packing",
       "issue_type": "SHIPPING_LOGISTICS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1054,9 +950,6 @@
     {
       "id": "fmcg_beauty_health.product_quality.broken_cosmetics",
       "issue_type": "PRODUCT_QUALITY",
-      "product_groups": [
-        "FMCG_BEAUTY_HEALTH"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -1081,9 +974,6 @@
     {
       "id": "general.shipping_logistics.received_damaged",
       "issue_type": "SHIPPING_LOGISTICS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1099,9 +989,6 @@
     {
       "id": "general.customer_service_returns.denied_request",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -1125,9 +1012,6 @@
     {
       "id": "general.customer_service_returns.insurance_denied",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -1151,9 +1035,6 @@
     {
       "id": "general.pricing_promotions.missing_gift",
       "issue_type": "PRICING_PROMOTIONS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1167,9 +1048,6 @@
     {
       "id": "general.pricing_promotions.promised_brush_missing",
       "issue_type": "PRICING_PROMOTIONS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1189,9 +1067,6 @@
     {
       "id": "general.customer_service_returns.unresolved_complaint",
       "issue_type": "CUSTOMER_SERVICE_RETURNS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1214,9 +1089,6 @@
     {
       "id": "general.pricing_promotions.promised_gift_missing",
       "issue_type": "PRICING_PROMOTIONS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1238,9 +1110,6 @@
     {
       "id": "electronics_tech.product_quality.connectivity_failure",
       "issue_type": "PRODUCT_QUALITY",
-      "product_groups": [
-        "ELECTRONICS_TECH"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -1258,9 +1127,6 @@
     {
       "id": "electronics_tech.product_quality.repeated_connection_failure",
       "issue_type": "PRODUCT_QUALITY",
-      "product_groups": [
-        "ELECTRONICS_TECH"
-      ],
       "strength": "strong",
       "weight": 4,
       "requires_negative_context": false,
@@ -1276,9 +1142,6 @@
     {
       "id": "general.product_quality.misleading_information",
       "issue_type": "PRODUCT_QUALITY",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1294,9 +1157,6 @@
     {
       "id": "general.shipping_logistics.intensified_delay",
       "issue_type": "SHIPPING_LOGISTICS",
-      "product_groups": [
-        "GENERAL"
-      ],
       "strength": "moderate",
       "weight": 3,
       "requires_negative_context": false,
@@ -1316,9 +1176,7 @@
     "eligible_sentiments": [
       "Neutral",
       "Negative"
-    ],
-    "negative_fallback_issue_type": "OTHER",
-    "negative_fallback_rule_id": "policy.negative_unclassified"
+    ]
   },
   "segmentation": {
     "aspect_field_labels": [

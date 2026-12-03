@@ -1,16 +1,15 @@
-"""The supplied star-filter crawler, adapted to the app response contract."""
+"""Cookie-based star-filter crawler; return reviews and metadata in memory."""
 import hashlib
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import random
 import re
-import tempfile
 import time
 import unicodedata
 
-import pandas as pd
 from curl_cffi import requests as curl_requests
 from curl_cffi.requests.cookies import Cookies
 from curl_cffi.requests.exceptions import RequestException
@@ -79,12 +78,17 @@ def _fallback_id(product_id, content, name, rating):
     return f"collected:{product_id}:{digest}"
 
 
-def crawl_lazada_reviews(product_id: int, datapath: str, stars: tuple = (1, 2, 3, 4, 5),
-                         max_pages: int | None = None, cookie: str | None = None, *, user_agent=None):
-    """Return content-only reviews and completeness metadata in DataFrame.attrs.
+def _nullable_review_value(value):
+    # Preserve the former DataFrame's null handling for optional source fields.
+    return None if isinstance(value, float) and math.isnan(value) else value
 
-    Same function interface as the supplied implementation. Defaults cover all
-    five ratings. Stop on access challenges rather than continuing other filters.
+
+def crawl_lazada_reviews(product_id: int, stars: tuple = (1, 2, 3, 4, 5),
+                         max_pages: int | None = None, cookie: str | None = None, *, user_agent=None):
+    """Return {reviews, metadata}; collect all five ratings by default.
+
+    Stop on access challenges while preserving reviews from completed requests.
+    No review data is written to disk.
     """
     if isinstance(product_id, str) and not product_id.strip().isdigit():
         product_id = parse_product_url(product_id)[0]
@@ -158,8 +162,8 @@ def crawl_lazada_reviews(product_id: int, datapath: str, stars: tuple = (1, 2, 3
                         review_id = str(review_id) if review_id is not None else _fallback_id(product_id, content, customer, rating)
                         if review_id in seen: continue
                         seen.add(review_id); new_count += 1
-                        reviews.append({"review_id": review_id, "rating": rating, "title": review.get("reviewTitle"),
-                            "content": content, "thank_count": review.get("likeCount"),
+                        reviews.append({"review_id": review_id, "rating": rating, "title": _nullable_review_value(review.get("reviewTitle")),
+                            "content": content, "thank_count": _nullable_review_value(review.get("likeCount")),
                             "created_at": normalize_review_date(review.get("reviewTime") or review.get("boughtDate")), "customer_name": customer})
                     logger.info("Lazada product=%s stars=%s page=%s new_reviews=%s", product_id, star, page, new_count)
                     if total_pages is not None and page >= total_pages:
@@ -189,8 +193,7 @@ def crawl_lazada_reviews(product_id: int, datapath: str, stars: tuple = (1, 2, 3
                     break
                 time.sleep(random.uniform(1.5, 3.5))
             if failure: break
-    frame = pd.DataFrame(reviews, columns=["review_id", "rating", "title", "content", "thank_count", "created_at", "customer_name"])
-    frame.attrs["crawl"] = {"product_id": product_id, "product_name": product_name,
+    metadata = {"product_id": product_id, "product_name": product_name,
         "crawl_status": "FULL" if len(completed_stars) == len(stars) else "PARTIAL", "crawl_error": failure,
         "pages_attempted": pages_attempted, "pages_fetched": pages_crawled,
         "completed_stars": completed_stars, "incomplete_stars": [star for star in stars if star not in completed_stars],
@@ -203,18 +206,7 @@ def crawl_lazada_reviews(product_id: int, datapath: str, stars: tuple = (1, 2, 3
                        product_id, len(reviews), star, page, requires_verification, failure)
         logger.warning("Lazada diagnostics product=%s code=%s curl_code=%s http_status=%s request_attempts=%s",
                        product_id, failure_code, curl_code, upstream_status, request_attempts)
-    if not frame.empty and datapath:
-        directory = Path(datapath); directory.mkdir(parents=True, exist_ok=True)
-        # Atomic replacement keeps simultaneous same-product exports valid.
-        temporary = None
-        try:
-            with tempfile.NamedTemporaryFile(dir=directory, suffix=".csv", delete=False) as stream:
-                temporary = stream.name
-            frame.to_csv(temporary, index=False, encoding="utf-8-sig")
-            os.replace(temporary, directory / f"{product_id}_1.csv")
-        finally:
-            if temporary and Path(temporary).exists(): Path(temporary).unlink()
-    return frame
+    return {"reviews": reviews, "metadata": metadata}
 
 
 def crawl_product_reviews(url):
@@ -224,14 +216,13 @@ def crawl_product_reviews(url):
         error = CrawlUpstreamError("Chưa cấu hình LAZADA_COOKIE trong .env. Cập nhật cookie rồi phân tích lại URL.")
         error.status_code = 503
         raise error
-    frame = crawl_lazada_reviews(product_id, os.getenv("LAZADA_EXPORT_DIR", "/var/lib/crawler/exports"),
-                                stars=(1, 2, 3, 4, 5), max_pages=None, **settings)
-    metadata = frame.attrs["crawl"]
-    if frame.empty and metadata["crawl_status"] == "PARTIAL":
+    result = crawl_lazada_reviews(product_id, stars=(1, 2, 3, 4, 5), max_pages=None, **settings)
+    reviews, metadata = result["reviews"], result["metadata"]
+    if not reviews and metadata["crawl_status"] == "PARTIAL":
         error = CrawlUpstreamError(metadata["crawl_error"] or "Chưa lấy được đánh giá Lazada.")
         error.status_code = 429 if metadata["requires_verification"] else 504 if metadata["crawl_error_code"] == "network_timeout" else 502
         error.error_code = metadata["crawl_error_code"]
         error.retry_after_seconds = metadata["retry_after_seconds"]
         raise error
     return {**metadata, "platform": "lazada", "sku_id": sku_id, "crawl_source": "cookie_star_filter",
-            "reviews": frame.astype(object).where(pd.notna(frame), None).to_dict(orient="records"), "newly_fetched_reviews": len(frame), "cached_reviews": 0}
+            "reviews": reviews, "newly_fetched_reviews": len(reviews), "cached_reviews": 0}

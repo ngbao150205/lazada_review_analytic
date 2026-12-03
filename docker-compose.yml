@@ -25,6 +25,7 @@ services:
     build:
       context: .
       dockerfile: ai-service/Dockerfile
+      target: runtime
     container_name: sentiment-ai-service
     env_file:
       - .env
@@ -49,7 +50,6 @@ services:
     environment:
       LAZADA_ENV_FILE: /run/duancntt/config/.env
     volumes:
-      - crawler_data:/var/lib/crawler
       # Mount the directory so editor atomic saves of .env are visible immediately.
       - type: bind
         source: .
@@ -77,6 +77,7 @@ services:
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_FROM: ${SMTP_FROM:-DuanCNTT <no-reply@duancntt.local>}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
     ports:
       - "8000:8000"
     depends_on:
@@ -111,4 +112,3 @@ services:
 
 volumes:
   postgres_data:
-  crawler_data:

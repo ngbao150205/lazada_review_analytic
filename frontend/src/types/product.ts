@@ -50,7 +50,6 @@ export interface ProductAnalysisResponse {
   new_reviews: number;
   skipped_reviews: number;
 
-  category: string;
 
   analysis: {
     total_reviews: number;
@@ -67,8 +66,6 @@ export interface ProductAnalysisResponse {
     issue_summary: Record<string, number>;
     risk_summary: Record<string, number>;
   };
-
-  analysis_history_id: number;
 
   crawl_status?: 'FULL' | 'PARTIAL';
   crawl_error?: string | null;

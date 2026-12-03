@@ -106,7 +106,7 @@ export default function Competitor() {
       setPhase('comparing');
       const result = await createComparison(productId, targetId);
       if (!active()) return;
-      const next = new URLSearchParams(params); next.delete('historyId'); next.set('comparisonId', String(result.id)); setParams(next);
+      const next = new URLSearchParams(params); next.set('comparisonId', String(result.id)); setParams(next);
       setRefreshHistory(value => value + 1); setHistoryPage(1);
     } catch (err) { if (active()) setError(err instanceof Error ? err.message : 'Không thể so sánh.'); }
     finally { if (active()) { inFlight.current = false; setPhase(null); } }
@@ -140,11 +140,10 @@ export default function Competitor() {
           </div>}
         </div>
       </fieldset>
-      <div className="competitor-submit"><p>Kết quả so sánh được lưu để bạn có thể mở lại theo từng thời điểm.</p><button type="submit" disabled={busy || !base || (source === 'saved' ? !competitorId : !url.trim())} className="product-button product-button--dark">{busy ? <Loader2 aria-hidden="true" size={16} strokeWidth={1.5} className="product-spinner" /> : <ArrowRightLeft aria-hidden="true" size={16} strokeWidth={1.5} />}{phase === 'analyzing' ? 'Đang thu thập và phân tích…' : phase === 'comparing' ? 'Đang so sánh…' : source === 'url' && !resolved ? 'Phân tích URL và so sánh' : 'So sánh và lưu kết quả'}</button></div>
+      <div className="competitor-submit"><p>Đối chiếu sentiment và các nhóm issue đã lưu. Kết quả được lưu theo từng thời điểm.</p><button type="submit" disabled={busy || !base || (source === 'saved' ? !competitorId : !url.trim())} className="product-button product-button--dark">{busy ? <Loader2 aria-hidden="true" size={16} strokeWidth={1.5} className="product-spinner" /> : <ArrowRightLeft aria-hidden="true" size={16} strokeWidth={1.5} />}{phase === 'analyzing' ? 'Đang thu thập và phân tích…' : phase === 'comparing' ? 'Đang so sánh…' : source === 'url' && !resolved ? 'Phân tích URL và so sánh' : 'So sánh và lưu kết quả'}</button></div>
       {busy && <p role="status" className="product-notice">{phase === 'analyzing' ? 'Đang thu thập đánh giá và phân tích. Tác vụ có thể mất nhiều phút; vui lòng giữ trang này mở.' : `Đang tạo kết quả so sánh${targetName ? ` với ${targetName}` : ''}…`}</p>}
     </form>
     {notice && <p role="status" className="product-notice">{notice}</p>}
-    {params.get('historyId') && !comparisonId && <p className="product-muted">So sánh dùng đánh giá hiện có của hai sản phẩm, không dùng dữ liệu dashboard cũ đang chọn.</p>}
     {error && <div role="alert" className="product-notice product-notice--error"><p>{error}</p>{source === 'url' && resolved && <p>{resolved.name} đã được lưu. Bấm so sánh lại sẽ dùng dữ liệu vừa phân tích, không thu thập lại.</p>}{source === 'url' && !resolved && <p>Bạn có thể chọn sản phẩm đã phân tích nếu nguồn URL chưa cung cấp dữ liệu.</p>}</div>}
     <section aria-labelledby="comparison-history-title" className="product-panel competitor-history"><h2 id="comparison-history-title" className="product-panel__title">Lịch sử so sánh</h2>
       {historyError ? <p role="alert" className="product-notice product-notice--error">{historyError}<button type="button" onClick={() => setRefreshHistory(value => value + 1)} className="product-link">Thử lại</button></p> : history?.comparisons.length ? <div className="competitor-history__list">{history.comparisons.map(item => <button type="button" key={item.id} disabled={busy} aria-haspopup="dialog" aria-controls="comparison-history-modal" aria-expanded={String(item.id) === comparisonId} onClick={() => { const next = new URLSearchParams(params); next.set('comparisonId', String(item.id)); setParams(next); }}><strong>So sánh với {item.competitor_name}</strong><span>#{item.id} · {comparisonDate(item.created_at)} · {item.window.start_date || item.window.end_date ? `${item.window.start_date || 'Tất cả'} → ${item.window.end_date || 'Tất cả'}` : 'Toàn bộ đánh giá đã lưu'}</span></button>)}</div> : <p className="product-muted">{history ? 'Chưa có lần so sánh nào.' : 'Đang tải lịch sử so sánh…'}</p>}

@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -16,8 +17,11 @@ import {
   getProductReviews,
   type ProductReview,
 } from "../services/api";
-import IssueEvidenceDetails from "../components/IssueEvidenceDetails";
-import { ProductPageState, ProductPagination, ProductRating, ProductSentiment } from "../components/ProductPageUI";
+import { getClassifiedIssues, getIssueLabel } from "../services/issueView";
+import { currentReport, reportRequest, reportStatuses, type LabelReport } from "../services/reports";
+import ReviewReportActions from "../components/ReviewReportActions";
+import LabelReportDialog from "../components/LabelReportDialog";
+import { ProductPageState, ProductPagination, ProductReviewHeader, ProductSentiment } from "../components/ProductPageUI";
 
 type SentimentFilter = "ALL" | "Positive" | "Neutral" | "Negative";
 
@@ -40,19 +44,16 @@ function getReviewDisplayId(review: ProductReview): string | number {
   return review.review_id || review.id;
 }
 
-function getIssueLabel(issueType: string): string {
-  const labels: Record<string, string> = {
-    PRODUCT_QUALITY: "Chất lượng sản phẩm",
-    SHIPPING_LOGISTICS: "Giao hàng và vận chuyển",
-    CUSTOMER_SERVICE_RETURNS: "Dịch vụ khách hàng và đổi trả",
-    PRICING_PROMOTIONS: "Giá cả và khuyến mãi",
-    OTHER: "Vấn đề khác",
-  };
-
-  return labels[issueType] || issueType;
-}
-
 function Reviews() {
+  const reportRevision = useRef(0);
+  function saveReport(report: LabelReport) {
+    reportRevision.current += 1;
+    setReports(previous => [report, ...previous.filter(item => item.id !== report.id)]);
+  }
+  const [reports, setReports] = useState<LabelReport[]>([]);
+  const [reportsError, setReportsError] = useState("");
+  const [reportFilter, setReportFilter] = useState("ALL");
+  const [reportReview, setReportReview] = useState<ProductReview | null>(null);
   const {
     productId: productIdFromParams,
   } = useParams();
@@ -64,6 +65,22 @@ function Reviews() {
   const productId =
     productIdFromParams ||
     searchParams.get("productId");
+
+  useEffect(() => {
+    let ignore = false;
+    setReports([]); setReportsError(""); setReportFilter("ALL"); setReportReview(null);
+    async function loadReports() {
+      if (!productId) return;
+      const revision = reportRevision.current;
+      try {
+        const data = await reportRequest<{reports: LabelReport[]}>(`/label-reports?product_id=${encodeURIComponent(productId)}`);
+        if (!ignore && revision === reportRevision.current) {setReports(data.reports); setReportsError("");}
+      } catch {if (!ignore) setReportsError("Chưa tải được trạng thái báo cáo. Hệ thống sẽ thử lại.");}
+    }
+    void loadReports();
+    const timer = window.setInterval(() => void loadReports(), 15000);
+    return () => {ignore = true; window.clearInterval(timer);};
+  }, [productId]);
 
   const [
     reviews,
@@ -210,6 +227,8 @@ function Reviews() {
         .toLowerCase();
 
     return reviews.filter((review) => {
+      const report = currentReport(review, reports);
+      if (reportFilter !== "ALL" && (reportFilter === "unreported" ? !!report : report?.status !== reportFilter)) return false;
       if (selectedRating !== "ALL") {
         const star = Math.max(1, Math.min(5, Math.round(review.rating || 0)));
         if (star !== selectedRating) {
@@ -234,7 +253,7 @@ function Reviews() {
 
       const matchSearch =
         query === "" ||
-        content.toLowerCase().includes(query) ||
+        (content + " " + (review.customer_name || "")).toLowerCase().includes(query) ||
         reviewId.toLowerCase().includes(query) ||
         sentiment.toLowerCase().includes(query);
 
@@ -245,6 +264,8 @@ function Reviews() {
     selectedRating,
     selectedSentiment,
     searchText,
+    reports,
+    reportFilter,
   ]);
 
   const clientTotalPages = useMemo(() => {
@@ -286,6 +307,7 @@ function Reviews() {
     selectedRating,
     selectedSentiment,
     searchText,
+    reportFilter,
   ]);
 
   useEffect(() => {
@@ -313,24 +335,25 @@ function Reviews() {
           <div className="product-field"><label htmlFor="reviews-sentiment">Cảm xúc</label><select id="reviews-sentiment" value={selectedSentiment} onChange={event => setSelectedSentiment(event.target.value as SentimentFilter)} className="product-select">
             <option value="ALL">Tất cả cảm xúc</option><option value="Positive">Positive</option><option value="Neutral">Neutral</option><option value="Negative">Negative</option>
           </select></div>
-          <div className="product-field"><label htmlFor="reviews-search">Tìm đánh giá</label><div className="product-search"><Search aria-hidden="true" size={16} strokeWidth={1.5} /><input id="reviews-search" value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Nội dung, mã đánh giá hoặc cảm xúc…" className="product-input" /></div></div>
+          <div className="product-field"><label htmlFor="reviews-report-status">Báo sai nhãn</label><select id="reviews-report-status" value={reportFilter} disabled={!!reportsError} onChange={event => setReportFilter(event.target.value)} className="product-select"><option value="ALL">Tất cả báo cáo</option><option value="unreported">Chưa báo cáo</option>{Object.entries(reportStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
+          <div className="product-field"><label htmlFor="reviews-search">Tìm đánh giá</label><div className="product-search"><Search aria-hidden="true" size={16} strokeWidth={1.5} /><input id="reviews-search" value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Nội dung, người mua hoặc cảm xúc…" className="product-input" /></div></div>
         </div>
       </div>
       <div className="product-rating-filters" role="group" aria-label="Lọc đánh giá theo số sao"><span>Số sao</span><button type="button" aria-pressed={selectedRating === "ALL"} onClick={() => setSelectedRating("ALL")}>Tất cả</button>{[5, 4, 3, 2, 1].map(stars => <button key={stars} type="button" aria-pressed={selectedRating === stars} onClick={() => setSelectedRating(stars)} aria-label={`${stars} sao, ${ratingCounts[stars] || 0} đánh giá`}><span>{stars}</span><span aria-hidden="true" className="product-star">★</span><span>({ratingCounts[stars] || 0})</span></button>)}</div>
     </section>
+    {reportsError && <p role="status" className="product-muted">{reportsError}</p>}
     <p className="product-muted" role="status">{filteredReviews.length.toLocaleString("vi-VN")} đánh giá phù hợp · Trang {clientPage} / {clientTotalPages}</p>
     <section className="product-review-list" aria-label="Danh sách đánh giá">
-      {paginatedReviews.length === 0 ? <ProductPageState title={reviews.length ? "Không có đánh giá phù hợp" : "Chưa có đánh giá"}><p>{reviews.length ? "Thử thay đổi số sao, cảm xúc hoặc từ khóa tìm kiếm." : "Các đánh giá đã lưu của sản phẩm sẽ xuất hiện tại đây."}</p>{reviews.length > 0 && <button type="button" onClick={() => { setSelectedRating("ALL"); setSelectedSentiment("ALL"); setSearchText(""); }} className="product-button product-button--outline">Đặt lại bộ lọc</button>}</ProductPageState>
+      {paginatedReviews.length === 0 ? <ProductPageState title={reviews.length ? "Không có đánh giá phù hợp" : "Chưa có đánh giá"}><p>{reviews.length ? "Thử thay đổi số sao, cảm xúc hoặc từ khóa tìm kiếm." : "Các đánh giá đã lưu của sản phẩm sẽ xuất hiện tại đây."}</p>{reviews.length > 0 && <button type="button" onClick={() => { setSelectedRating("ALL"); setSelectedSentiment("ALL"); setSearchText(""); setReportFilter("ALL"); }} className="product-button product-button--outline">Đặt lại bộ lọc</button>}</ProductPageState>
         : paginatedReviews.map(review => <article key={review.id} className="product-review">
-          <div className="product-review__header"><div><h2>Đánh giá #{getReviewDisplayId(review)}</h2>{review.review_date && <p className="product-review__date">{new Date(review.review_date).toLocaleString("vi-VN")}</p>}</div><ProductRating rating={review.rating} /></div>
+          <ProductReviewHeader customerName={review.customer_name} date={review.review_date} rating={review.rating} />
           <p className="product-review__content">{review.content}</p>
-          <div className="product-review__tags"><ProductSentiment sentiment={getReviewSentiment(review)} />{review.is_analyzed && <span className="product-badge">Đã phân tích</span>}{review.risk?.risk_flag && <span className="product-badge product-badge--risk">Cảnh báo rủi ro</span>}{review.issues?.map((issue, index) => <span key={`${issue.issue_type}-${index}`} className="product-badge">{getIssueLabel(issue.issue_type)}{issue.matched_keyword && ` · ${issue.matched_keyword}`}</span>)}</div>
-          {review.issues?.map((issue, index) => <IssueEvidenceDetails key={`evidence-${issue.issue_type}-${index}`} evidence={issue.evidence} label={getIssueLabel(issue.issue_type)} />)}
-          {review.issue_assessment?.needs_review && <p className="product-notice">{review.issue_assessment.reason}</p>}
-          {review.risk?.risk_flag && <p className="product-notice product-notice--risk">Từ khóa cảnh báo: <strong>{review.risk.risk_keyword || "Chưa có từ khóa"}</strong></p>}
+          <ReviewReportActions report={currentReport(review, reports)} canReport={!!getReviewSentiment(review)} open={() => setReportReview(review)} saved={saveReport} />
+          <div className="product-review__tags"><ProductSentiment sentiment={getReviewSentiment(review)} />{review.is_analyzed && <span className="product-badge">Đã phân tích</span>}{review.risk?.risk_flag && <span className="product-badge product-badge--risk">Cảnh báo rủi ro</span>}{getClassifiedIssues(review.issues).map((issue, index) => <span key={`${issue.issue_type}-${index}`} className="product-badge">{getIssueLabel(issue.issue_type)}</span>)}</div>
         </article>)}
     </section>
     <ProductPagination page={clientPage} totalPages={clientTotalPages} onChange={setClientPage} label="Phân trang đánh giá" />
+    {reportReview && <LabelReportDialog review={reportReview} close={() => setReportReview(null)} saved={saveReport} />}
   </div>;
 }
 

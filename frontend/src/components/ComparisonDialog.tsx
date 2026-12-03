@@ -53,7 +53,7 @@ export default function ComparisonDialog({ productId, comparisonId, close }: {
     <div className="comparison-modal__body" aria-busy={loading}>
       {loading ? <ProductPageState title="Đang tải kết quả so sánh…" loading />
         : error ? <ProductPageState title="Chưa thể tải kết quả so sánh" error><p>{error}</p><button type="button" className="product-button product-button--dark" onClick={() => setRetry(value => value + 1)}>Thử lại</button></ProductPageState>
-        : data && <ComparisonResults key={data.id} data={data} productId={productId} />}
+        : data && <ComparisonResults key={data.id} data={data} />}
     </div>
   </dialog>;
 }

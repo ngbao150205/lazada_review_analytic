@@ -128,7 +128,6 @@
 .comparison-overview__findings h4 { color: #202329; font-size: 14px; font-weight: 600; line-height: 1.8; }
 .comparison-overview__findings li > p { margin-top: 6px; color: #33363b; font-size: 15px; line-height: 1.9; overflow-wrap: anywhere; }
 .comparison-overview__findings li > .comparison-overview__action { color: #64666a; font-size: 13px; }
-.comparison-overview__empty { margin-top: 20px; color: #64666a; font-size: 14px; line-height: 1.9; }
 
 @keyframes product-spin { to { transform: rotate(360deg); } }
 @media (max-width: 1200px) { .product-issues-grid { grid-template-columns: minmax(0, 1fr); } .product-issue-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -148,3 +147,23 @@
   .comparison-overview__products { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .product-button, .product-input, .product-select { transition: none; } .product-spinner { animation: none; } }
+
+.comparison-results { grid-template-columns: minmax(0, 1fr); }
+.comparison-overview__findings [data-kind="strength"] h3, .comparison-overview__findings [data-kind="strength"] h4 { color: #166534; }
+.comparison-table-scroll { max-width: 100%; overflow-x: auto; margin: 20px 0; }
+.comparison-metric-table { width: 100%; min-width: 660px; text-align: left; font-size: 13px; border-collapse: collapse; }
+.comparison-metric-table th, .comparison-metric-table td { border-bottom: 1px solid #dededb; vertical-align: top; }
+.comparison-metric-table th { font-weight: 600; }
+.comparison-metric-table thead th { width: 25%; }
+.comparison-metric-table strong { display: block; color: #202329; font-weight: 600; overflow-wrap: anywhere; }
+.comparison-metric-table span { display: block; color: #475569; font-size: 11px; line-height: 1.9; }
+.comparison-metric-table [data-sentiment="positive"] { color: #166534; }
+.comparison-metric-table [data-sentiment="neutral"] { color: #1e40af; }
+.comparison-metric-table [data-sentiment="negative"] { color: #991b1b; }
+.comparison-data-notes { display: grid; gap: 8px; }
+.comparison-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.comparison-chart { height: 320px; min-width: 0; margin-top: 20px; }
+.comparison-chart-key { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 20px; font-size: 12px; }
+.comparison-chart-key li { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.comparison-chart-key li > span { flex-shrink: 0; width: 10px; height: 10px; border-radius: 3px; }
+@media (max-width: 900px) { .comparison-charts { grid-template-columns: minmax(0, 1fr); } }

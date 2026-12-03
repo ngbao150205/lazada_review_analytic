@@ -1,37 +1,38 @@
 import { API_BASE_URL, apiFetch } from './http';
-import type { InsightEvidenceResponse, InsightItem, RatingSummary } from './api';
 
 export type ComparisonSide = 'a' | 'b';
-export interface AspectSide {
-  positive_count: number; negative_count: number; mentioned_reviews: number;
-  positive_percentage: number | null; negative_percentage: number | null;
-  positive_key: string; negative_key: string;
+export type SentimentLabel = 'Positive' | 'Neutral' | 'Negative';
+export type IssueType = 'PRODUCT_QUALITY' | 'SHIPPING_LOGISTICS' | 'CUSTOMER_SERVICE_RETURNS' | 'PRICING_PROMOTIONS';
+export type ComparisonValue = {count: number; percentage: number | null};
+export interface ComparisonMetric {
+  id: string; title: string; a: ComparisonValue; b: ComparisonValue;
+  delta_pp: number | null; sufficient: boolean;
+  relation: 'insufficient' | 'similar' | 'a_more' | 'b_more';
 }
-export interface ComparisonAspect {
-  id: string; title: string; action: string; sufficient: boolean; a: AspectSide; b: AspectSide;
-  positive_delta_pp: number | null; negative_delta_pp: number | null;
-  positive_relation: string; negative_relation: string;
+interface ProductIdentity {id: number; name: string; total_reviews: number; analyzed_reviews: number}
+interface ComparedProduct extends ProductIdentity {
+  unanalyzed_reviews: number; issue_analyzed_reviews: number; reviews_with_issues: number;
+  sentiments: Record<SentimentLabel, ComparisonValue>; issues: Record<IssueType, ComparisonValue>;
 }
-interface ComparedProduct {
-  id: number; name: string; category_label: string; total_reviews: number; analyzed_reviews: number;
-  rating: RatingSummary; risk_count: number;
-  sentiments: Record<string, { count: number; percentage: number | null }>;
-  review_date_from: string | null; review_date_to: string | null; latest_analysis_at: string | null; undated_reviews: number;
-  strengths: InsightItem[]; weaknesses: InsightItem[];
+export interface ComparisonFinding {id: string; title: string; text: string; kind: 'sentiment' | 'issue'; difference: number}
+interface ComparisonBase {
+  id: number; created_at: string;
+  window: {start_date: string | null; end_date: string | null};
 }
-export interface ComparisonFinding {
-  title: string; text: string; action: string; side: ComparisonSide; evidence_key: string; count: number;
+export interface CurrentComparison extends ComparisonBase {
+  format: 'sentiment_issues'; rule_version: string;
+  products: Record<ComparisonSide, ComparedProduct>;
+  sentiment_comparison: ComparisonMetric[]; issue_comparison: ComparisonMetric[];
+  findings: {summary: string; strengths: ComparisonFinding[]; weaknesses: ComparisonFinding[]};
+  counting_note: string; warnings: string[];
+  policy: {min_reviews_per_product: number; difference_percentage_points: number};
 }
-export interface ProductComparison {
-  id: number; created_at: string; rule_version: string;
-  products: Record<ComparisonSide, ComparedProduct>; aspects: ComparisonAspect[];
-  findings: { strengths: ComparisonFinding[]; weaknesses: ComparisonFinding[]; priorities: ComparisonFinding[] };
-  window: { start_date: string | null; end_date: string | null };
-  comparability: { same_category: boolean }; counting_note: string; warnings: string[];
-  policy: { min_reviews_per_product: number; min_mentions_per_product: number; min_polarity_reviews: number; difference_percentage_points: number };
+interface LegacyComparison extends ComparisonBase {
+  format: 'legacy_aspects'; products: Record<ComparisonSide, ProductIdentity>; message: string;
 }
+export type ProductComparison = CurrentComparison | LegacyComparison;
 export interface ComparisonHistory {
-  comparisons: {id: number; created_at: string; competitor_id: number; competitor_name: string; window: ProductComparison['window']}[];
+  comparisons: {id: number; created_at: string; competitor_id: number; competitor_name: string; window: ComparisonBase['window']}[];
   pagination: {page: number; total: number; total_pages: number};
 }
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -45,8 +46,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 export const listComparisons = (productId: string, page = 1) => request<ComparisonHistory>(`/products/${productId}/comparisons?page=${page}`);
 export const getComparison = (productId: string, id: string) => request<ProductComparison>(`/products/${productId}/comparisons/${id}`);
-export const createComparison = (productId: string, competitorId: string) => request<ProductComparison>(`/products/${productId}/comparisons`, {
+export const createComparison = (productId: string, competitorId: string) => request<CurrentComparison>(`/products/${productId}/comparisons`, {
   method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({competitor_id: Number(competitorId)}),
 });
-export const getComparisonEvidence = (productId: string, id: number, side: ComparisonSide, key: string, page: number) =>
-  request<InsightEvidenceResponse>(`/products/${productId}/comparisons/${id}/evidence?${new URLSearchParams({side, evidence_key: key, page: String(page), page_size: '10'})}`);
